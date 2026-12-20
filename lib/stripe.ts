@@ -85,16 +85,29 @@ async function syncAccountRevenue(stripe: Stripe, account: StripeAccount) {
 }
 
 export async function getStripeSummary() {
+  // Alle aktiven Accounts + Payment-Summaries
   const result = await pool.query(`
     SELECT
-      account_name,
-      COALESCE(SUM(CASE WHEN created_at >= date_trunc('month', NOW()) THEN amount ELSE 0 END), 0) as month_revenue,
-      COALESCE(SUM(CASE WHEN created_at >= date_trunc('year', NOW()) THEN amount ELSE 0 END), 0) as year_revenue,
-      COALESCE(SUM(amount), 0) as total_revenue,
-      COUNT(*) as total_charges,
-      COUNT(*) FILTER (WHERE created_at >= date_trunc('month', NOW())) as month_charges
-    FROM stripe_payments
-    GROUP BY account_name
+      sa.name as account_name,
+      sa.mode,
+      COALESCE(sp.month_revenue, 0) as month_revenue,
+      COALESCE(sp.year_revenue, 0) as year_revenue,
+      COALESCE(sp.total_revenue, 0) as total_revenue,
+      COALESCE(sp.total_charges, 0) as total_charges,
+      COALESCE(sp.month_charges, 0) as month_charges
+    FROM stripe_accounts sa
+    LEFT JOIN (
+      SELECT
+        account_id,
+        SUM(CASE WHEN created_at >= date_trunc('month', NOW()) THEN amount ELSE 0 END) as month_revenue,
+        SUM(CASE WHEN created_at >= date_trunc('year', NOW()) THEN amount ELSE 0 END) as year_revenue,
+        SUM(amount) as total_revenue,
+        COUNT(*) as total_charges,
+        COUNT(*) FILTER (WHERE created_at >= date_trunc('month', NOW())) as month_charges
+      FROM stripe_payments
+      GROUP BY account_id
+    ) sp ON sa.id = sp.account_id
+    WHERE sa.active = true
     ORDER BY total_revenue DESC
   `);
   return result.rows;
