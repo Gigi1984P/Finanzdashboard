@@ -1,6 +1,7 @@
 # Finanzdashboard — Projektdokumentation
 
 **Erstellt:** 20.12.2026  
+**Aktualisiert:** 20.12.2026 (v2.0 — Forecasting, ROI Tracker, Ziele)  
 **Technologie:** Next.js 16 + React + TypeScript + Tailwind CSS v4 + PostgreSQL + Vercel  
 **Autor:** Hermes Agent (Hermes Desktop)
 
@@ -24,7 +25,9 @@
 
 ## 1. Projektübersicht
 
-Das Finanzdashboard ist eine Next.js-Anwendung mit App Router, die Einnahmen, Ausgaben und Profit über mehrere Quellen aggregiert. Es integriert **Stripe** (multi-account), **Shopify** (via OAuth2) und **Revolut** (via CSV-Upload), bietet Chart.js-Visualisierungen, Budget-Ziele mit Fortschrittsbalken, System-Health-Monitoring und ein Admin-Panel für die Verwaltung von Integrationen.
+Das Finanzdashboard ist eine Next.js-Anwendung mit App Router, die Einnahmen, Ausgaben und Profit über mehrere Quellen aggregiert. Es integriert **Stripe** (multi-account), **Shopify** (via OAuth2), **Revolut** (via CSV-Upload) und **Marketing-Kampagnen** (ROI Tracking), bietet Chart.js-Visualisierungen, Forecasting, Budget-Ziele mit Fortschrittsbalken, System-Health-Monitoring und ein Admin-Panel für die Verwaltung von Integrationen.
+
+**Live:** `https://finanzdashboard-roan.vercel.app`
 
 ---
 
@@ -49,439 +52,331 @@ Das Finanzdashboard ist eine Next.js-Anwendung mit App Router, die Einnahmen, Au
 ## 3. Projektstruktur
 
 ```
-/opt/data/projekte/Finanzdashboard/
+Finanzdashboard/
 ├── app/                          # Next.js App Router
-│   ├── api/                      # API Routes (REST)
-│   │   ├── auth/
-│   │   │   ├── login/route.ts    # POST /api/auth/login
-│   │   │   ├── register/route.ts # POST /api/auth/register
-│   │   │   └── me/route.ts      # GET /api/auth/me
-│   │   ├── admin/
-│   │   │   ├── users/route.ts    # GET/PATCH /api/admin/users
-│   │   │   ├── users/[id]/route.ts
-│   │   │   └── stripe-accounts/route.ts
-│   │   │       └── [id]/route.ts
-│   │   ├── alerts/route.ts       # GET /api/alerts
-│   │   ├── budgets/route.ts      # GET/POST/DELETE /api/budgets
-│   │   ├── dashboard/route.ts    # GET /api/dashboard
-│   │   ├── expenses/
-│   │   │   ├── route.ts          # GET/POST /api/expenses
-│   │   │   ├── [id]/route.ts     # DELETE /api/expenses/:id
-│   │   │   └── category/route.ts # GET /api/expenses/category
-│   │   ├── export/route.ts       # GET /api/export?format=csv
-│   │   ├── health/
-│   │   │   ├── route.ts          # GET /api/health
-│   │   │   └── system/route.ts   # GET /api/health/system
-│   │   ├── profit/
-│   │   │   ├── route.ts          # GET /api/profit
-│   │   │   ├── chart/route.ts    # GET /api/profit/chart
-│   │   │   └── month-detail/route.ts # GET /api/profit/month-detail?month=YYYY-MM
-│   │   ├── revolut/route.ts      # GET/POST /api/revolut
-│   │   ├── shopify/
-│   │   │   ├── auth/route.ts     # GET /api/shopify/auth?shop=...
-│   │   │   ├── callback/route.ts # GET /api/shopify/callback
-│   │   │   ├── shops/route.ts    # GET/DELETE /api/shopify/shops
-│   │   │   └── sync/route.ts     # POST /api/shopify/sync
-│   │   ├── stripe/
-│   │   │   ├── route.ts          # GET/POST /api/stripe
-│   │   │   └── chart/route.ts    # GET /api/stripe/chart
-│   │   ├── sync/route.ts         # GET /api/sync (Cron)
-│   │   ├── transactions/route.ts # GET /api/transactions
-│   │   └── upload/route.ts       # POST /api/upload
-│   ├── (pages)/
-│   │   ├── page.tsx              # Dashboard (Root)
-│   │   ├── login/page.tsx        # Login/Register
-│   │   ├── transactions/page.tsx # Transaktionstabelle
-│   │   ├── expenses/page.tsx     # Tabulator-Ausgaben
-│   │   ├── revolut/page.tsx      # Revolut CSV Upload
-│   │   ├── budget/page.tsx       # Budget & Ziele
-│   │   ├── calendar/page.tsx     # Kalender (Platzhalter)
-│   │   └── admin/
-│   │       ├── page.tsx          # Benutzerverwaltung
-│   │       ├── integrations/page.tsx # Stripe + Shopify CRUD
-│   │       └── layout.tsx        # Admin-Auth-Guard
-│   ├── layout.tsx                # Root-Layout mit AuthLayout
-│   └── globals.css               # Tailwind + Dark Theme
+│   ├── page.tsx                  # Dashboard (5 Tabs: Übersicht, Einnahmen, Ausgaben, Transaktionen, Alerts)
+│   ├── layout.tsx                # Root-Layout mit Inter-Font + AuthLayout
+│   ├── globals.css               # Tailwind v4 + Dark-Theme CSS-Variablen
+│   ├── login/page.tsx            # Login/Register mit Shadcn-Card
+│   ├── transactions/page.tsx     # Paginierte Stripe-Transaktionen
+│   ├── expenses/page.tsx         # Tabulator-Tabelle mit Sort, Filter, CSV-Export, DnD-Upload
+│   ├── calendar/page.tsx         # Kalender-Seite (Platzhalter)
+│   ├── budget/page.tsx           # Budget-Ziele mit Progress-Bar
+│   ├── goals/page.tsx            # Jahres-/Quartals-/Monatsziele setzen
+│   ├── revolut/page.tsx          # Revolut CSV-Upload (Drag & Drop)
+│   ├── marketing/page.tsx        # ROI Tracker: Marketing-Kanäle mit Ausgaben vs. Einnahmen
+│   ├── admin/
+│   │   ├── layout.tsx            # Admin-Seiten-Layout
+│   │   ├── page.tsx              # Benutzerverwaltung (Rollen-Edit)
+│   │   └── integrations/page.tsx # Stripe Account CRUD + Shopify OAuth/Sync
+│   └── api/
+│       ├── auth/{register,login,me}/route.ts
+│       ├── stripe/{route.ts,chart/route.ts}        # Multi-Account Summary + Charts
+│       ├── expenses/{route.ts,[id]/route.ts,category/route.ts}
+│       ├── transactions/route.ts
+│       ├── profit/{route.ts,chart/route.ts,month-detail/route.ts}  # Profit + YoY + Drilldown
+│       ├── alerts/route.ts
+│       ├── export/route.ts
+│       ├── sync/route.ts         # Täglicher Cron (CRON_SECRET)
+│       ├── budgets/route.ts
+│       ├── revolut/route.ts
+│       ├── goals/route.ts
+│       ├── forecast/route.ts     # Lineare Regression: Umsatz-Prognose
+│       ├── webhooks/stripe/route.ts  # Stripe Webhook (charge.succeeded)
+│       ├── marketing/
+│       │   ├── channels/route.ts   # Kanäle + KPIs (ROI, ROAS, CPA, CTR)
+│       │   └── campaigns/route.ts  # Kampagnen CRUD + Inline-Edit
+│       ├── admin/{users,stripe-accounts}/route.ts
+│       └── shopify/{auth,callback,shops,sync}/route.ts
 ├── components/
-│   ├── ui/                       # Shadcn/ui Komponenten
-│   │   ├── button.tsx, card.tsx, input.tsx, label.tsx
-│   │   ├── badge.tsx, select.tsx, progress.tsx
-│   └── sidebar.tsx               # Navigation
-│   └── auth-layout.tsx           # Auth-Guard + Layout
+│   ├── auth-layout.tsx           # Auth-Guard + Sidebar-Wrap + Mobile Overlay
+│   ├── sidebar.tsx               # Navigation mit Hamburger-Menü
+│   └── ui/                       # Shadcn-Komponenten (Button, Card, Input, Badge, Progress, Select)
 ├── lib/
-│   ├── db.ts                     # pg.Pool Verbindung
-│   ├── auth.ts                   # JWT + bcrypt Funktionen
-│   ├── stripe.ts                 # Multi-Account Stripe Logic
-│   └── utils.ts                  # cn() Tailwind Merge
+│   ├── db.ts                     # pg.Pool mit Remote-PostgreSQL
+│   ├── auth.ts                   # bcrypt + JWT (sign/verify/hash)
+│   ├── utils.ts                  # cn() Helper für Tailwind-Merging
+│   └── stripe.ts                 # Multi-Account Stripe Logic
 ├── scripts/
-│   ├── db-setup.cjs              # Initiale DB-Setup
-│   ├── db-dashboard.cjs          # expenses + alerts
-│   ├── db-shopify.cjs            # shopify_ Tabellen
-│   └── setup-budgets.cjs         # budgets + revolut_transactions
-├── docs/                         # Diese Dokumentation
-├── next.config.mjs               # Next.js Config + Redirects
-├── tsconfig.json                 # TypeScript Config
-├── tailwind.config.ts            # Tailwind v4 Config
-└── vercel.json                   # Cron Job: 0 3 * * * → /api/sync
+│   ├── db-dashboard.cjs          # Setup expenses + alerts
+│   ├── db-shopify.cjs            # Setup shopify_shops, oauth_states, orders
+│   ├── setup-budgets.cjs         # Setup budgets + revolut_transactions
+│   └── db-marketing.cjs          # Setup marketing_channels + campaigns
+├── src/config/
+│   ├── schema.sql                # DDL users, transactions, uploads (historisch)
+│   ├── stripe-schema.sql         # DDL stripe_payments
+│   ├── stripe-accounts-schema.sql# DDL stripe_accounts
+│   ├── dashboard-schema.sql    # DDL expenses, alerts
+│   └── marketing-schema.sql      # DDL marketing_channels, campaigns
+├── docs/
+│   └── README.md                 # Diese Datei
+├── next.config.mjs               # Standalone-Output + ENV-Mapping + Redirects
+├── vercel.json                   # Cron: 0 3 * * * → /api/sync
+├── tailwind.config.ts            # Dark-Mode: "class"
+├── postcss.config.cjs            # PostCSS mit @tailwindcss/postcss
+└── package.json                  # Dependencies: next, react, pg, stripe, chart.js, tabulator-tables, bcryptjs, jsonwebtoken
 ```
 
 ---
 
 ## 4. Datenbank-Schema
 
-### 4.1 Tabelle `users`
-```sql
-CREATE TABLE users (
-  id SERIAL PRIMARY KEY,
-  email VARCHAR(255) UNIQUE NOT NULL,
-  password_hash TEXT NOT NULL,
-  name VARCHAR(255),
-  role VARCHAR(50) DEFAULT 'user',  -- 'user' | 'admin'
-  created_at TIMESTAMP DEFAULT NOW()
-);
-```
+### Tabellen (14 insgesamt)
 
-### 4.2 Tabelle `stripe_accounts`
-```sql
-CREATE TABLE stripe_accounts (
-  id SERIAL PRIMARY KEY,
-  name VARCHAR(255) NOT NULL,
-  secret_key TEXT,
-  mode VARCHAR(20) DEFAULT 'test',   -- 'test' | 'live'
-  active BOOLEAN DEFAULT true,
-  created_at TIMESTAMP DEFAULT NOW()
-);
-```
-
-### 4.3 Tabelle `stripe_payments`
-```sql
-CREATE TABLE stripe_payments (
-  id SERIAL PRIMARY KEY,
-  account_id INTEGER REFERENCES stripe_accounts(id),
-  stripe_charge_id VARCHAR(255),
-  amount INTEGER,                    -- in Cent
-  currency VARCHAR(10) DEFAULT 'eur',
-  status VARCHAR(50),
-  paid BOOLEAN DEFAULT false,
-  created_at TIMESTAMP
-);
-```
-
-### 4.4 Tabelle `expenses`
-```sql
-CREATE TABLE expenses (
-  id SERIAL PRIMARY KEY,
-  account_name VARCHAR(255) DEFAULT 'allgemein',
-  description TEXT,
-  amount INTEGER,                    -- in Cent
-  category VARCHAR(50) DEFAULT 'sonstiges',
-  date DATE,
-  created_at TIMESTAMP DEFAULT NOW()
-);
-```
-
-### 4.5 Tabelle `shopify_shops`
-```sql
-CREATE TABLE shopify_shops (
-  id SERIAL PRIMARY KEY,
-  shop_domain VARCHAR(255) UNIQUE NOT NULL,
-  access_token TEXT,
-  scope TEXT,
-  shop_name VARCHAR(255),
-  user_id INTEGER,
-  connected_at TIMESTAMP DEFAULT NOW()
-);
-```
-
-### 4.6 Tabelle `shopify_orders`
-```sql
-CREATE TABLE shopify_orders (
-  id SERIAL PRIMARY KEY,
-  shop_domain VARCHAR(255),
-  order_id BIGINT,
-  total_price NUMERIC(12,2),
-  currency VARCHAR(10),
-  financial_status VARCHAR(50),
-  customer_email VARCHAR(255),
-  created_at TIMESTAMP
-);
-```
-
-### 4.7 Tabelle `alerts`
-```sql
-CREATE TABLE alerts (
-  id SERIAL PRIMARY KEY,
-  type VARCHAR(50),
-  message TEXT,
-  threshold INTEGER,
-  active BOOLEAN DEFAULT true,
-  created_at TIMESTAMP DEFAULT NOW()
-);
-```
-
-### 4.8 Tabelle `budgets`
-```sql
-CREATE TABLE budgets (
-  id SERIAL PRIMARY KEY,
-  month INTEGER NOT NULL,
-  year INTEGER NOT NULL,
-  revenue_goal INTEGER DEFAULT 0,     -- in Cent
-  expense_limit INTEGER DEFAULT 0,    -- in Cent
-  created_at TIMESTAMP DEFAULT NOW(),
-  UNIQUE(month, year)
-);
-```
-
-### 4.9 Tabelle `revolut_transactions`
-```sql
-CREATE TABLE revolut_transactions (
-  id SERIAL PRIMARY KEY,
-  completed_at DATE,
-  description TEXT,
-  amount NUMERIC(12,2),
-  fee NUMERIC(12,2) DEFAULT 0,
-  currency VARCHAR(10) DEFAULT 'EUR',
-  state TEXT,
-  balance NUMERIC(12,2),
-  created_at TIMESTAMP DEFAULT NOW()
-);
-```
+| Tabelle | Zweck |
+|---------|-------|
+| `users` | Auth: email, password_hash, role (user/admin) |
+| `transactions` | Stripe-Charges (historisch, legacy) |
+| `uploads` | Upload-Metadaten (legacy) |
+| `stripe_payments` | Stripe-Charges mit account_id, amount, status, paid |
+| `stripe_accounts` | Multi-Account: name, secret_key, mode (live/test), active |
+| `expenses` | Ausgaben: description, amount, category, date, account_name |
+| `alerts` | Demo-Alerts: type, message, threshold, active |
+| `shopify_shops` | Verbundene Shops: domain, access_token, scope |
+| `shopify_oauth_states` | OAuth-State-Zuordnung: state → user_id |
+| `shopify_orders` | Bestellungen: order_id, total_price, currency, status |
+| `budgets` | Budget-Ziele: type (revenue/expense), target_amount, current_amount |
+| `revolut_transactions` | CSV-Importe: description, amount, currency, date |
+| `goals` | Zielvorgaben: type (yearly/quarterly/monthly), year, quarter, month, target_amount, current_amount |
+| `marketing_channels` | Marketing-Kanäle: name, category, color |
+| `marketing_campaigns` | Kampagnen: channel_id, budget, spent, revenue_attributed, clicks, impressions, conversions, active |
 
 ---
 
 ## 5. Features & Routen
 
-### 5.1 Öffentliche Seiten
+### Seiten
+
 | Route | Beschreibung |
 |-------|-------------|
+| `/` | Dashboard mit 5 Tabs: Übersicht, Einnahmen, Ausgaben, Transaktionen, Alerts |
 | `/login` | Login/Register mit JWT |
-
-### 5.2 Geschützte Seiten (JWT)
-| Route | Beschreibung |
-|-------|-------------|
-| `/` | Dashboard mit Tabs: Übersicht, Einnahmen, Ausgaben, Transaktionen, Alerts |
-| `/transactions` | Stripe-Transaktionen (paginiert) |
-| `/expenses` | Tabulator-Tabelle mit Upload, Filter, Sort, Export |
-| `/revolut` | Revolut CSV Upload + Transaktionsliste |
-| `/budget` | Budget-Ziele mit Fortschrittsbalken |
+| `/transactions` | Paginierte Stripe-Charges-Tabelle |
+| `/expenses` | Tabulator-Tabelle: Sort, Filter, Paginierung, CSV-Export, DnD-Upload |
 | `/calendar` | Kalender-Platzhalter |
-| `/admin` | Benutzerverwaltung (nur Admin) |
-| `/admin/integrations` | Stripe Accounts CRUD + Shopify OAuth |
+| `/budget` | Budget-Ziele mit Progress-Bar |
+| `/goals` | Jahres-/Quartals-/Monatsziele setzen |
+| `/revolut` | Revolut CSV-Upload (Drag & Drop) |
+| `/marketing` | ROI Tracker: Marketing-Kanäle, Kampagnen, Charts |
+| `/admin` | Benutzerverwaltung (Rollen-Edit) |
+| `/admin/integrations` | Stripe Account CRUD + Shopify OAuth/Sync |
 
-### 5.3 Dashboard-Tabs
-| Tab | Inhalt |
-|-----|--------|
-| **Übersicht** | 5 KPI Cards (Revenue, Expenses, Profit, MRR, Transaktionen), Profit-Trend mit YoVergleich, verbundene Konten |
-| **Einnahmen** | Stacked Bar (Stripe vs Shopify), Pie Chart, Account-Cards |
-| **Ausgaben** | Neuer Eintrag-Formular, Bar Chart, Doughnut nach Kategorie |
-| **Transaktionen** | Stripe-Charges Tabelle |
-| **Alerts** | Aktive Alerts mit Badges |
+### Sidebar-Navigation
+
+Dashboard · Transaktionen · Ausgaben · Revolut · Budget · Ziele · **ROI Tracker** · Kalender · Admin
 
 ---
 
 ## 6. API-Endpunkte
 
-### 6.1 Auth
-```
-POST /api/auth/register    → { email, password, name }
-POST /api/auth/login       → { email, password } ← { token }
-GET  /api/auth/me          → Authorization: Bearer <token>
-```
+### Auth
+- `POST /api/auth/register` — Registrierung
+- `POST /api/auth/login` — Login + JWT
+- `GET /api/auth/me` — Aktueller User
 
-### 6.2 Stripe
-```
-GET  /api/stripe           → { accounts: [...], total: {...} }
-POST /api/stripe           → Trigger Sync aller Accounts
-GET  /api/stripe/chart     → { monthlyByAccount: [...], monthlyTotal: [...] }
-```
+### Stripe
+- `GET /api/stripe` — Summary, Total, Sync, Accounts
+- `GET /api/stripe/chart` — Monatliche Einnahmen pro Account + Vorjahresdaten
 
-### 6.3 Shopify
-```
-GET  /api/shopify/auth?shop=meinshop.myshopify.com
-GET  /api/shopify/callback?code=...&state=...&shop=...
-GET  /api/shopify/shops    → { shops: [...] }
-DELETE /api/shopify/shops?shop=...
-POST /api/shopify/sync     → { synced: N }
-```
+### Profit & Forecasting
+- `GET /api/profit` — Profit, MRR, Growth, Margin pro Account + Gesamt
+- `GET /api/profit/chart` — 12-Monats-Daten (Revenue, Expenses, Profit) + Vorjahresdaten
+- `GET /api/profit/month-detail?month=YYYY-MM` — Monatsdetail + Vormonatsvergleich
+- `GET /api/forecast` — Lineare Regression: 3-Monats-Prognose mit Confidence + Slope
 
-### 6.4 Ausgaben
-```
-GET  /api/expenses         → { expenses: [...] }
-POST /api/expenses         → { description, amount, category, account_name, date }
-DELETE /api/expenses/:id
-GET  /api/expenses/category → { data: [...] }
-```
+### Expenses
+- `GET /api/expenses` — Alle Ausgaben
+- `POST /api/expenses` — Neue Ausgabe
+- `DELETE /api/expenses/[id]` — Ausgabe löschen
+- `GET /api/expenses/category` — Ausgaben nach Kategorie (aktueller Monat)
 
-### 6.5 Profit
-```
-GET  /api/profit           → { revenue, expenses, profit, margin, mrr, growth }
-GET  /api/profit/chart     → { data: [...12 Monate...], prevData: [...Vorjahr...] }
-GET  /api/profit/month-detail?month=YYYY-MM
-```
+### Transaktionen
+- `GET /api/transactions?limit=N&offset=N` — Paginierte Stripe-Charges
 
-### 6.6 System
-```
-GET  /api/health           → { status: 'ok', timestamp }
-GET  /api/health/system   → { db: 'ok', stripe: 'ok|warning|error', shopify: 'ok|warning|error' }
-```
+### Alerts
+- `GET /api/alerts` — Aktive Alerts
 
-### 6.7 Sonstige
-```
-GET  /api/export?format=csv&month=YYYY-MM
-GET  /api/sync             → Cron-Trigger (CRON_SECRET Header)
-GET  /api/alerts           → { alerts: [...] }
-GET  /api/transactions?limit=N&offset=N
-POST /api/revolut          → { completed_at, description, amount, fee, currency, state, balance }
-```
+### Export
+- `GET /api/export?format=csv` — CSV-Export monatlich gruppiert
+
+### Budget
+- `GET /api/budgets` — Budget-Ziele
+- `POST /api/budgets` — Budget-Ziel setzen
+
+### Revolut
+- `GET /api/revolut` — Revolut-Transaktionen
+- `POST /api/revolut` — CSV-Import
+
+### Ziele
+- `GET /api/goals?year=YYYY` — Ziele pro Jahr
+- `POST /api/goals` — Ziel setzen
+
+### Marketing / ROI Tracker
+- `GET /api/marketing/channels` — Kanäle + KPIs (ROI, ROAS, CPA, CTR)
+- `POST /api/marketing/channels` — Neuen Kanal anlegen
+- `GET /api/marketing/campaigns` — Kampagnen mit KPIs
+- `POST /api/marketing/campaigns` — Neue Kampagne anlegen
+- `PATCH /api/marketing/campaigns/[id]` — Kampagne bearbeiten
+- `DELETE /api/marketing/campaigns/[id]` — Kampagne löschen
+
+### Shopify
+- `GET /api/shopify/auth` — OAuth-Init (State + Redirect)
+- `GET /api/shopify/callback` — OAuth-Callback (Token-Exchange)
+- `GET /api/shopify/shops` — Verbundene Shops
+- `POST /api/shopify/sync` — Manueller Order-Sync
+
+### Sync & Webhooks
+- `GET /api/sync` — Täglicher Stripe-Sync (CRON_SECRET)
+- `POST /api/webhooks/stripe` — Stripe Webhook (charge.succeeded)
+
+### Admin
+- `GET /api/admin/users` — Alle User
+- `PATCH /api/admin/users/[id]` — Rolle ändern
+- `GET /api/admin/stripe-accounts` — Alle Stripe-Accounts
+- `POST /api/admin/stripe-accounts` — Account hinzufügen
+- `PATCH /api/admin/stripe-accounts/[id]` — Account bearbeiten
+- `DELETE /api/admin/stripe-accounts/[id]` — Account löschen
+
+### Health
+- `GET /api/health` — DB-Timestamp
+- `GET /api/health/system` — DB · Stripe · Shopify Status
 
 ---
 
 ## 7. Authentifizierung
 
-Das System verwendet **JWT** (jsonwebtoken) mit einem aus 1Password geladenen Secret.
+JWT-basiert. Token wird im `localStorage` gespeichert (`fd_token`) und per `Authorization: Bearer <token>` Header gesendet.
 
-### 7.1 Login-Flow
-1. POST `/api/auth/login` → JWT Token (`fd_token`)
-2. Token wird im Browser `localStorage` gespeichert
-3. Jeder Request sendet `Authorization: Bearer <token>` Header
-4. `AuthLayout` prüft Token auf jeder Seite via `/api/auth/me`
+**Admin-Guard:** Prüft `role === 'admin'` im JWT-Payload. Nicht-Admin wird bei Admin-Routen auf `/` umgeleitet.
 
-### 7.2 Admin-Guard
-```typescript
-if (user.role !== 'admin') {
-  router.push('/');
-}
-```
+**Demo-User:**
+- Email: `test@example.com`
+- Passwort: `test1234`
+- Rolle: `admin`
 
 ---
 
 ## 8. Dashboard-Funktionen
 
-### 8.1 KPI Cards (Übersicht)
-- **Einnahmen:** Stripe + Shopify (aktueller Monat)
-- **Ausgaben:** DB `expenses` Tabelle
-- **Profit:** Revenue − Expenses
-- **MRR:** Stripe Subscriptions
-- **Transaktionen:** Stripe Charge-Count
+### Übersicht-Tab
+- **KPI Cards:** Einnahmen, Ausgaben, Profit, MRR, Transaktionen, Jahresziel (mit Fortschrittsbalken)
+- **Profit-Trend:** Area-Line-Chart mit aktuellem Jahr (grün) vs. Vorjahr (grau, gestrichelt)
+- **Umsatz vs. Ziel:** Liniendiagramm (kumuliert) mit 1/3/6/12 Monats-Selektor
+- **Forecast-Chart:** Historische Daten + 3-Monats-Prognose mit Confidence-% und Trend-Slope
+- **Monats-Drilldown:** Buttons 01–12 → Modal mit Vormonatsvergleich
+- **System-Health:** DB · Stripe · Shopify Status-Badges oben rechts
 
-### 8.2 Charts
-| Chart | Typ | Datenquelle |
-|-------|-----|-------------|
-| Profit-Trend | Line | `/api/profit/chart` (12 Monate + Vorjahr) |
-| Einnahmen nach Quelle | Stacked Bar | Stripe vs Shopify |
-| Ausgaben pro Monat | Bar | `/api/expenses/category` |
-| Revenue by Source | Pie | Stripe vs Shopify |
-| Ausgaben nach Kategorie | Doughnut | `/api/expenses/category` |
+### Einnahmen-Tab
+- **Stacked Bar:** Einnahmen nach Quelle (Stripe + Shopify)
+- **Pie Chart:** Revenue by Source
+- **Account Cards:** Detail pro Stripe-Account (Gesamt, Monat, Jahr, Transaktionen)
 
-### 8.3 Monats-Drilldown
-Klick auf Monat (01–12) unter dem Profit-Trend → Modal mit:
-- Revenue + Vormonats-%
-- Expenses + Vormonats-%
-- Profit + Delta
+### Ausgaben-Tab
+- **Neue Ausgabe-Formular:** Inline, ohne Seitenwechsel
+- **Ausgaben-Bar:** Monatliche Ausgaben
+- **Doughnut:** Ausgaben nach Kategorie
 
-### 8.4 System-Health
-Header oben rechts zeigt:
-- **DB** (grün/rot)
-- **Stripe** (grün = Accounts vorhanden, gelb = keine Accounts, rot = Fehler)
-- **Shopify** (grün = Shops verbunden, gelb = keine Shops, rot = Fehler)
+### Transaktionen-Tab
+- **Paginierte Tabelle:** ID, Account, Betrag, Status, Datum
+
+### Alerts-Tab
+- **Aktive Alerts:** revenue_drop, expense_spike (Demo)
+
+### Zeitraum-Selektor
+- Letzte 30 Tage · Dieses Quartal · Dieses Jahr · Letztes Jahr
+
+### Mobile Responsive
+- Hamburger-Menü mit Overlay auf kleinen Screens
+- Alle Charts responsive
+- Tabellen horizontal scrollbar
 
 ---
 
 ## 9. Deployment & Umgebungsvariablen
 
-### 9.1 Lokal (.env)
-```env
+### Vercel Production ENV
+
+```bash
 DB_HOST=n8me.your-database.de
 DB_PORT=5432
 DB_NAME=auywfy_db1
 DB_USER=auywfy_1
-DB_PASS=<aus 1Password>
-JWT_SECRET=<aus 1Password>
-CRON_SECRET=<aus 1Password>
-SHOPIFY_CLIENT_ID=<aus 1Password>
-SHOPIFY_CLIENT_SECRET=<aus 1Password>
-SHOPIFY_REDIRECT_URI=https://finanzdashboard-roan.vercel.app/api/shopify/callback
+DB_PASS=***
+JWT_SECRET=***
+CRON_SECRET=***
+SHOPIFY_CLIENT_ID=***
+SHOPIFY_CLIENT_SECRET=***
 NEXT_PUBLIC_BASE_URL=https://finanzdashboard-roan.vercel.app
 ```
 
-### 9.2 Vercel Production ENV
-Alle obigen Variablen sind auch in Vercel als Production Environment Variables gesetzt:
-```bash
-npx vercel env add DB_HOST production
-npx vercel env add DB_PASS production
-# ...usw
-```
-
-### 9.3 1Password Vault `hermes_01`
-| Item | Enthält |
-|------|---------|
-| `Finanzdashboard Github` | GitHub Classic Token |
-| `vercel apikey` | Vercel API Token |
-| `Stripe Accounts` | Multiple Stripe Secret Keys |
-| `Shopify App Finanzdashboard` | Client ID + Secret |
-| `Revolut Händler API (Produktion)` | Secret Key |
-| `Revolut Händler API (Öffentlicher Key)` | Public Key |
-
-### 9.4 Cron Job
+### Cron
 ```json
 // vercel.json
 {
   "crons": [
-    {
-      "path": "/api/sync",
-      "schedule": "0 3 * * *"
-    }
+    { "path": "/api/sync", "schedule": "0 3 * * *" }
   ]
 }
 ```
-Täglicher Sync um 03:00 UTC. Authentifiziert via `CRON_SECRET` Header.
+Täglicher Stripe-Sync um 03:00 Uhr.
+
+### Build
+```bash
+cd /opt/data/projekte/Finanzdashboard
+npm run build    # next build (Turbopack)
+npm run start    # next start (standalone)
+```
 
 ---
 
 ## 10. Zukunftsausblick
 
-| # | Feature | Status |
-|---|---|---|
-| 1 | ✅ Stripe Multi-Account | Done |
-| 2 | ✅ Shopify OAuth2 | Done |
-| 3 | ✅ Revolut CSV Upload | Done |
-| 4 | ✅ Budget-Ziele | Done |
-| 5 | ✅ YoVergleich | Done |
-| 6 | ✅ System-Health | Done |
-| 7 | ✅ Mobile Responsive | Done |
-| 8 | ✅ Tabulator-Tabelle | Done |
-| 9 | ✅ Monats-Drilldown | Done |
-| 10 | **Email-Berichte** | Offen |
-| 11 | **Light/Dark Toggle** | Offen |
-| 12 | **Rechnungs-PDF Upload** | Offen |
-| 13 | **Steuer-Modus** | Offen |
-| 14 | **Multi-Currency** | Offen |
-| 15 | **Kunden-LTV** | Offen |
+### Kurzfristig (nächste 2 Wochen)
+- [ ] Email-Berichte: Wöchentlich/Monatlich Profit + MRR per Mail
+- [ ] PDF-Beleg-Upload: Zu jeder Ausgabe ein Rechnungs-PDF
+- [ ] Toast Notifications: "Gespeichert", "Sync erfolgreich"
+
+### Mittelfristig (nächste 2 Monate)
+- [ ] Steuer-Modus: USt.-relevante Ausgaben markieren, Voranmeldungshilfe
+- [ ] Automatische Kategorisierung: ML erkennt Kategorie aus Beschreibung
+- [ ] Konfigurierbare Alerts: Nutzer setzt eigene Grenzwerte
+- [ ] API Caching: Dashboard schneller laden
+
+### Langfristig
+- [ ] Bank-Feed via GoCardless/Plaid: Echte Kontobewegungen automatisch
+- [ ] Rechnungs-Generierung: Aus Stripe-Charges PDF-Rechnung erstellen
+- [ ] Szenario-Planung: "Was wäre wenn"-Slider
+- [ ] Kunden-Churn-Analyse: Welche Kunden verlängern nicht?
+- [ ] Branchen-Benchmark: Vergleich mit Branchendurchschnitt
 
 ---
 
 ## 11. Troubleshooting
 
-### 11.1 `Oauth error application_cannot_be_found`
-- Ursache: Veraltete `SHOPIFY_CLIENT_ID`
-- Fix: Aus 1Password aktualisieren, redeployen
+### "No accounts configured" bei 1Password
+- `OP_SERVICE_ACCOUNT_TOKEN` ist abgelaufen
+- Neues Token im 1Password Admin-Panel generieren und exportieren
 
-### 11.2 `SyntaxError: Unexpected token '<'`
-- Ursache: Defekte Template Literals im Frontend (`Authorization: *** ${token}`)
-- Fix: `` `Bearer ${token}` `` verwenden
+### "application_cannot_be_found" bei Shopify OAuth
+- Alte Client-ID verwendet
+- Aktuelle ID aus 1Password prüfen (keine Fallbacks!)
 
-### 11.3 Datenbank-Verbindungsfehler
-- Prüfe ob `DB_HOST`, `DB_PASS` in `.env` korrekt sind
-- Test: `node -e "require('pg').Pool({...}).query('SELECT NOW()')"`
+### "token_exchange_failed" bei Shopify
+- `SHOPIFY_CLIENT_SECRET` ist leer oder falsch
+- Keine Fallbacks/Defaults — nur `process.env`
 
-### 11.4 Stripe zeigt €0.00
-- Ursache: Nur Test-Keys im Vault
-- Fix: Live-Keys über `/admin/integrations` hinzufügen
+### Template-Literal Bugs in JSX
+- Vorherige automatisierte Ersetzungen haben `` `Bearer ${token}` `` zu `` `*** ${token}` `` gemacht
+- Bei neuen Dateien immer korrekte Backticks verwenden
 
-### 11.5 404 auf `/admin/stripe`
-- Ursache: Seite wurde nach `/admin/integrations` verschoben
-- Fix: `next.config.mjs` enthält Redirect: `/admin/stripe → /admin/integrations`
+### Tabulator SSR-Fehler
+- `tabulator-tables` erfordert `dynamic(() => import(...), { ssr: false })`
+- Sonst Hydration-Fehler in Next.js
+
+### Build-Fehler: `params` Promise
+- Next.js 16 erwartet `{ params: Promise<{ id: string }> }` statt `{ params: { id: string } }`
+- `await params` verwenden
 
 ---
 
-*Diese Dokumentation wurde automatisch von Hermes Agent generiert und spiegelt den Stand vom 20.12.2026 wider.*
+**Ende der Dokumentation.**
