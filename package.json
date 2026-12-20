@@ -6,7 +6,7 @@
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "dev": "tsx watch src/server.ts",
-    "build": "tsc",
+    "build": "echo 'No build needed'",
     "start": "node dist/server.js"
   },
   "repository": {
@@ -31,12 +31,14 @@
     "jsuites": "^6.7.0",
     "lemonadejs": "^5.3.6",
     "pg": "^8.23.1",
-    "tabularjs": "^2.3.0"
+    "tabularjs": "^2.3.0",
+    "vercel": "^69.6.0"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
+    "@vercel/node": "^42.0.1",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2"
   }
