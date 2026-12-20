@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { pool } from '@/lib/db';
 
 const SHOPIFY_CLIENT_ID = process.env.SHOPIFY_CLIENT_ID || '53da8d38bd1eb30b3b4789d2401f0176';
-const SHOPIFY_CLIENT_SECRET = process.env.SHOPIFY_CLIENT_SECRET || '';
+const SHOPIFY_CLIENT_SECRET = process.env.SHOPIFY_CLIENT_SECRET;
 const REDIRECT_URI = process.env.SHOPIFY_REDIRECT_URI || 'https://finanzdashboard-roan.vercel.app/api/shopify/callback';
 
 const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || 'https://finanzdashboard-roan.vercel.app';
