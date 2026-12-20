@@ -51,27 +51,13 @@ const goalPeriodOptions = [
   { label: '12 Monate', value: 12 },
 ];
 
-function YearlyGoal() {
-  const [goal, setGoal] = useState<any>(null);
-  const token = typeof window !== 'undefined' ? localStorage.getItem('fd_token') : null;
-  useEffect(() => {
-    if (!token) return;
-    fetch(`/api/goals?year=${new Date().getFullYear()}`, { headers: { Authorization: `Bearer ${token}` } })
-      .then(r => r.json())
-      .then(d => {
-        const y = (d.goals || []).find((g: any) => g.type === 'yearly');
-        if (y) setGoal(y);
-      });
-  }, [token]);
+function YearlyGoal({ goals }: { goals: any[] }) {
+  const goal = goals.find((g: any) => g.type === 'yearly');
   if (!goal) return null;
   const pct = Math.min(100, Math.round((goal.current_amount || 0) / (goal.target_amount || 1) * 100));
   return (
     <Card className="border-l-4 border-l-pink-500">
-      <CardHeader className="pb-2">
-        <CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-          <Trophy className="h-4 w-4 text-pink-500" />Jahresziel {goal.year}
-        </CardTitle>
-      </CardHeader>
+      <CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground"><Trophy className="h-4 w-4 text-pink-500" />Jahresziel {goal.year}</CardTitle></CardHeader>
       <CardContent className="space-y-2">
         <div className="flex items-end justify-between">
           <span className="text-2xl font-bold">€ {(goal.current_amount || 0).toLocaleString('de-DE', {minimumFractionDigits:2})}</span>
@@ -80,12 +66,43 @@ function YearlyGoal() {
         <Progress value={pct} className="h-2" />
         <div className="flex items-center justify-between">
           <Badge variant={pct >= 100 ? 'default' : 'outline'} className="text-xs">{pct}% erreicht</Badge>
-          <span className={`text-xs ${pct >= 100 ? 'text-green-500' : 'text-muted-foreground'}`}>
-            {pct >= 100 ? 'Ziel erreicht!' : `noch € ${((goal.target_amount || 0) - (goal.current_amount || 0)).toLocaleString('de-DE', {minimumFractionDigits:2})}`}
-          </span>
+          <span className={`text-xs ${pct >= 100 ? 'text-green-500' : 'text-muted-foreground'}`}>{pct >= 100 ? 'Ziel erreicht!' : `noch € ${((goal.target_amount || 0) - (goal.current_amount || 0)).toLocaleString('de-DE', {minimumFractionDigits:2})}`}</span>
         </div>
       </CardContent>
     </Card>
+  );
+}
+
+function ForecastChart({ token }: { token: string | null }) {
+  const [forecast, setForecast] = useState<any>(null);
+  useEffect(() => {
+    if (!token) return;
+    fetch('/api/forecast', { headers: { Authorization: `Bearer ${token}` } })
+      .then(r => r.json())
+      .then(d => setForecast(d));
+  }, [token]);
+
+  if (!forecast || !forecast.forecast?.length) return <div className="text-muted-foreground text-sm">Nicht genug Daten für Forecast...</div>;
+
+  const labels = [...forecast.historical.map((h: any) => h.month.slice(5)), ...forecast.forecast.map((f: any) => f.month.slice(5))];
+  const histData = [...forecast.historical.map((h: any) => h.y), ...Array(forecast.forecast.length).fill(null)];
+  const predData = [...Array(forecast.historical.length - 1).fill(null), forecast.historical[forecast.historical.length - 1]?.y, ...forecast.forecast.map((f: any) => f.predicted)];
+
+  const data = {
+    labels,
+    datasets: [
+      { label: 'Historisch', data: histData, borderColor: 'rgba(59,130,246,0.8)', backgroundColor: 'rgba(59,130,246,0.1)', fill: true, pointRadius: 4, tension: 0.4 },
+      { label: 'Prognose', data: predData, borderColor: 'rgba(236,72,153,0.9)', borderDash: [8,4], backgroundColor: 'rgba(236,72,153,0.05)', fill: true, pointRadius: 5, tension: 0.4 },
+    ],
+  };
+
+  return (
+    <div className="h-full">
+      <Line data={data} options={lineOpts} />
+      <p className="text-xs text-muted-foreground mt-2">
+        Confidence: {forecast.confidence}% · Trend: {forecast.slope > 0 ? '+' : ''}{forecast.slope}/Monat
+      </p>
+    </div>
   );
 }
 
@@ -111,10 +128,7 @@ export default function DashboardPage() {
 
   const token = typeof window !== 'undefined' ? localStorage.getItem('fd_token') : null;
 
-  useEffect(() => {
-    if (!token) { setLoading(false); return; }
-    loadAll();
-  }, [token]);
+  useEffect(() => { if (!token) { setLoading(false); return; } loadAll(); }, [token]);
 
   const loadAll = async () => {
     if (!token) return;
@@ -139,16 +153,8 @@ export default function DashboardPage() {
     const d7 = r7 ? await r7.json() : null;
     const d8 = r8 ? await r8.json() : null;
     const d9 = r9 ? await r9.json() : null;
-    setStripeData(d1);
-    setProfit(d2);
-    setAlerts(d3?.alerts || []);
-    setMonthlyData(d4?.data || []);
-    setPrevMonthlyData(d4?.prevData || []);
-    setCategoryData(d5?.data || []);
-    setShopifyShops(d6?.shops || []);
-    setTransactions(d7?.charges || []);
-    setHealth(d8);
-    setGoals(d9?.goals || []);
+    setStripeData(d1); setProfit(d2); setAlerts(d3?.alerts || []); setMonthlyData(d4?.data || []); setPrevMonthlyData(d4?.prevData || []);
+    setCategoryData(d5?.data || []); setShopifyShops(d6?.shops || []); setTransactions(d7?.charges || []); setHealth(d8); setGoals(d9?.goals || []);
     setLoading(false);
   };
 
@@ -156,56 +162,32 @@ export default function DashboardPage() {
     if (!token) return;
     const res = await fetch(`/api/profit/month-detail?month=${month}`, { headers: { Authorization: `Bearer ${token}` } });
     const data = await res.json();
-    setMonthDetail(data);
-    setShowMonthModal(true);
+    setMonthDetail(data); setShowMonthModal(true);
   };
 
   const addExpense = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!token) return;
-    await fetch('/api/expenses', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify(expenseForm),
-    });
-    setShowAddExpense(false);
-    setExpenseForm({ description: '', amount: '', category: 'sonstiges', account_name: 'allgemein' });
-    loadAll();
+    await fetch('/api/expenses', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify(expenseForm) });
+    setShowAddExpense(false); setExpenseForm({ description: '', amount: '', category: 'sonstiges', account_name: 'allgemein' }); loadAll();
   };
 
   const exportCSV = async () => {
     if (!token) return;
     const res = await fetch('/api/export?format=csv', { headers: { Authorization: `Bearer ${token}` } });
     const blob = await res.blob();
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `finanzreport-${new Date().toISOString().slice(0, 7)}.csv`;
-    a.click();
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `finanzreport-${new Date().toISOString().slice(0, 7)}.csv`; a.click();
   };
 
   if (loading) return <div className="text-muted-foreground">Laden...</div>;
 
   const filteredMonthly = (() => {
-    const now = new Date();
-    const currentYear = now.getFullYear();
-    const currentMonth = now.getMonth() + 1;
+    const now = new Date(); const currentYear = now.getFullYear(); const currentMonth = now.getMonth() + 1;
     switch (period) {
-      case '30d': {
-        const cutoff = new Date();
-        cutoff.setDate(cutoff.getDate() - 30);
-        return monthlyData.filter(d => new Date(d.month + '-01') >= cutoff);
-      }
-      case 'qtd': {
-        const qStartMonth = Math.floor((currentMonth - 1) / 3) * 3 + 1;
-        return monthlyData.filter(d => {
-          const [y, m] = d.month.split('-').map(Number);
-          return y === currentYear && m >= qStartMonth;
-        });
-      }
-      case 'ly':
-        return monthlyData.filter(d => d.month.startsWith(String(currentYear - 1)));
-      default:
-        return monthlyData;
+      case '30d': { const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - 30); return monthlyData.filter(d => new Date(d.month + '-01') >= cutoff); }
+      case 'qtd': { const qStartMonth = Math.floor((currentMonth - 1) / 3) * 3 + 1; return monthlyData.filter(d => { const [y, m] = d.month.split('-').map(Number); return y === currentYear && m >= qStartMonth; }); }
+      case 'ly': return monthlyData.filter(d => d.month.startsWith(String(currentYear - 1)));
+      default: return monthlyData;
     }
   })();
 
@@ -231,111 +213,61 @@ export default function DashboardPage() {
   const categoryColors: Record<string, string> = { hosting: 'rgba(239,68,68,0.8)', software: 'rgba(59,130,246,0.8)', marketing: 'rgba(168,85,247,0.8)', personal: 'rgba(251,191,36,0.8)', steuern: 'rgba(34,197,94,0.8)', sonstiges: 'rgba(161,161,170,0.8)' };
   const categoryChart = { labels: categoryData.map(d => d.category.charAt(0).toUpperCase() + d.category.slice(1)), datasets: [{ data: categoryData.map(d => d.amount), backgroundColor: categoryData.map(d => categoryColors[d.category] || categoryColors.sonstiges), borderWidth: 0 }] };
 
-  // Umsatz-Ziel Liniendiagramm
   const goalLineChart = (() => {
     const yearlyGoal = goals.find((g: any) => g.type === 'yearly');
     if (!yearlyGoal) return null;
     const slice = monthlyData.slice(-goalPeriod);
     const monthlyTarget = (yearlyGoal.target_amount || 0) / 12;
-    let cumIst = 0;
-    let cumTarget = 0;
+    let cumIst = 0; let cumTarget = 0;
     const istData = slice.map((d: any) => { cumIst += d.stripe + d.shopify; return cumIst; });
     const targetData = slice.map(() => { cumTarget += monthlyTarget; return cumTarget; });
-    return {
-      labels: slice.map((d: any) => d.month.slice(5)),
-      datasets: [
-        { label: 'Ist (kumuliert)', data: istData, borderColor: 'rgba(59,130,246,0.9)', backgroundColor: 'rgba(59,130,246,0.1)', fill: true, pointRadius: 5, tension: 0.4 },
-        { label: 'Ziel (kumuliert)', data: targetData, borderColor: 'rgba(236,72,153,0.9)', borderDash: [8,4], backgroundColor: 'transparent', pointRadius: 4, tension: 0.4 },
-      ],
-    };
+    return { labels: slice.map((d: any) => d.month.slice(5)), datasets: [
+      { label: 'Ist (kumuliert)', data: istData, borderColor: 'rgba(59,130,246,0.9)', backgroundColor: 'rgba(59,130,246,0.1)', fill: true, pointRadius: 5, tension: 0.4 },
+      { label: 'Ziel (kumuliert)', data: targetData, borderColor: 'rgba(236,72,153,0.9)', borderDash: [8,4], backgroundColor: 'transparent', pointRadius: 4, tension: 0.4 },
+    ]};
   })();
 
   const healthColor = (s: string) => s === 'ok' ? 'text-green-500' : s === 'warning' ? 'text-yellow-500' : 'text-red-500';
 
   return (
     <div className="space-y-4">
-      {/* Header */}
       <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
         <div>
           <h1 className="text-2xl font-bold">Finanzdashboard</h1>
-          {profit && <p className="text-sm text-muted-foreground">
-            Marge: <span className={profit.margin >= 0 ? 'text-green-500' : 'text-red-500'}>{profit.margin}%</span> · MRR: €{profit.mrr.toLocaleString('de-DE', { minimumFractionDigits: 2 })} · Wachstum: {profit.growth >= 0 ? '+' : ''}{profit.growth}%
-          </p>}
+          {profit && <p className="text-sm text-muted-foreground">Marge: <span className={profit.margin >= 0 ? 'text-green-500' : 'text-red-500'}>{profit.margin}%</span> · MRR: €{profit.mrr.toLocaleString('de-DE', { minimumFractionDigits: 2 })} · Wachstum: {profit.growth >= 0 ? '+' : ''}{profit.growth}%</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {health && (
-            <div className="flex items-center gap-2 text-xs">
-              <Activity className="h-3 w-3 text-muted-foreground" />
-              <span className={healthColor(health.db)}>DB</span>
-              <span className={healthColor(health.stripe)}>Stripe</span>
-              <span className={healthColor(health.shopify)}>Shopify</span>
-            </div>
-          )}
+          {health && (<div className="flex items-center gap-2 text-xs"><Activity className="h-3 w-3 text-muted-foreground" /><span className={healthColor(health.db)}>DB</span><span className={healthColor(health.stripe)}>Stripe</span><span className={healthColor(health.shopify)}>Shopify</span></div>)}
           <Button variant="outline" size="sm" onClick={exportCSV} className="gap-1"><Download className="h-3 w-3" />CSV</Button>
           {activeAlerts.length > 0 && <Badge variant="destructive">{activeAlerts.length} Alerts</Badge>}
         </div>
       </div>
 
-      {/* Zeitraum-Selektor */}
-      <div className="flex items-center gap-2">
-        <CalendarDays className="h-4 w-4 text-muted-foreground" />
-        <div className="flex gap-1">
-          {periodOptions.map(p => (
-            <button key={p.value} onClick={() => setPeriod(p.value)} className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${period === p.value ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-accent hover:text-accent-foreground'}`}>{p.label}</button>
-          ))}
-        </div>
+      <div className="flex items-center gap-2"><CalendarDays className="h-4 w-4 text-muted-foreground" />
+        <div className="flex gap-1">{periodOptions.map(p => (<button key={p.value} onClick={() => setPeriod(p.value)} className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${period === p.value ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-accent hover:text-accent-foreground'}`}>{p.label}</button>))}</div>
       </div>
 
-      {/* Month Detail Modal */}
       {showMonthModal && monthDetail && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
           <Card className="w-full max-w-lg mx-4">
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <CardTitle>{monthDetail.month} — Monatsdetails</CardTitle>
-                <Button variant="ghost" size="sm" onClick={() => setShowMonthModal(false)}><X className="h-4 w-4" /></Button>
-              </div>
-            </CardHeader>
+            <CardHeader><div className="flex items-center justify-between"><CardTitle>{monthDetail.month} — Monatsdetails</CardTitle><Button variant="ghost" size="sm" onClick={() => setShowMonthModal(false)}><X className="h-4 w-4" /></Button></div></CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1">
-                  <p className="text-sm text-muted-foreground">Einnahmen</p>
-                  <p className="text-xl font-bold">€ {monthDetail.revenue.toLocaleString('de-DE', { minimumFractionDigits: 2 })}</p>
-                  <p className={`text-xs ${Number(monthDetail.changes.revenue) >= 0 ? 'text-green-500' : 'text-red-500'}`}>{Number(monthDetail.changes.revenue) >= 0 ? '+' : ''}{monthDetail.changes.revenue}% ggü. Vormonat</p>
-                </div>
-                <div className="space-y-1">
-                  <p className="text-sm text-muted-foreground">Ausgaben</p>
-                  <p className="text-xl font-bold">€ {monthDetail.expenses.toLocaleString('de-DE', { minimumFractionDigits: 2 })}</p>
-                  <p className={`text-xs ${Number(monthDetail.changes.expenses) >= 0 ? 'text-red-500' : 'text-green-500'}`}>{Number(monthDetail.changes.expenses) >= 0 ? '+' : ''}{monthDetail.changes.expenses}% ggü. Vormonat</p>
-                </div>
-                <div className="space-y-1">
-                  <p className="text-sm text-muted-foreground">Profit</p>
-                  <p className={`text-xl font-bold ${monthDetail.profit >= 0 ? 'text-green-500' : 'text-red-500'}`}>€ {monthDetail.profit.toLocaleString('de-DE', { minimumFractionDigits: 2 })}</p>
-                  <p className="text-xs text-muted-foreground">Vormonat: € {monthDetail.prev.profit.toLocaleString('de-DE', { minimumFractionDigits: 2 })}</p>
-                </div>
-                <div className="space-y-1">
-                  <p className="text-sm text-muted-foreground">Profit-Delta</p>
-                  <p className={`text-xl font-bold ${Number(monthDetail.changes.profit) >= 0 ? 'text-green-500' : 'text-red-500'}`}>€ {monthDetail.changes.profit}</p>
-                </div>
+                <div className="space-y-1"><p className="text-sm text-muted-foreground">Einnahmen</p><p className="text-xl font-bold">€ {monthDetail.revenue.toLocaleString('de-DE', { minimumFractionDigits: 2 })}</p><p className={`text-xs ${Number(monthDetail.changes.revenue) >= 0 ? 'text-green-500' : 'text-red-500'}`}>{Number(monthDetail.changes.revenue) >= 0 ? '+' : ''}{monthDetail.changes.revenue}% ggü. Vormonat</p></div>
+                <div className="space-y-1"><p className="text-sm text-muted-foreground">Ausgaben</p><p className="text-xl font-bold">€ {monthDetail.expenses.toLocaleString('de-DE', { minimumFractionDigits: 2 })}</p><p className={`text-xs ${Number(monthDetail.changes.expenses) >= 0 ? 'text-red-500' : 'text-green-500'}`}>{Number(monthDetail.changes.expenses) >= 0 ? '+' : ''}{monthDetail.changes.expenses}% ggü. Vormonat</p></div>
+                <div className="space-y-1"><p className="text-sm text-muted-foreground">Profit</p><p className={`text-xl font-bold ${monthDetail.profit >= 0 ? 'text-green-500' : 'text-red-500'}`}>€ {monthDetail.profit.toLocaleString('de-DE', { minimumFractionDigits: 2 })}</p><p className="text-xs text-muted-foreground">Vormonat: € {monthDetail.prev.profit.toLocaleString('de-DE', { minimumFractionDigits: 2 })}</p></div>
+                <div className="space-y-1"><p className="text-sm text-muted-foreground">Profit-Delta</p><p className={`text-xl font-bold ${Number(monthDetail.changes.profit) >= 0 ? 'text-green-500' : 'text-red-500'}`}>€ {monthDetail.changes.profit}</p></div>
               </div>
             </CardContent>
           </Card>
         </div>
       )}
 
-      {/* Tabs */}
-      <div className="flex gap-1 border-b border-border pb-px overflow-x-auto">
-        {tabs.map(t => {
-          const Icon = t.icon;
-          return (
-            <button key={t.id} onClick={() => setActiveTab(t.id)} className={`flex items-center gap-2 px-4 py-2 text-sm font-medium transition-colors rounded-t-md whitespace-nowrap ${activeTab === t.id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'}`}>
-              <Icon className="h-4 w-4" />{t.label}
-            </button>
-          );
-        })}
-      </div>
+      <div className="flex gap-1 border-b border-border pb-px overflow-x-auto">{tabs.map(t => {
+        const Icon = t.icon;
+        return (<button key={t.id} onClick={() => setActiveTab(t.id)} className={`flex items-center gap-2 px-4 py-2 text-sm font-medium transition-colors rounded-t-md whitespace-nowrap ${activeTab === t.id ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent hover:text-accent-foreground'}`}><Icon className="h-4 w-4" />{t.label}</button>);
+      })}</div>
 
-      {/* ÜBERSICHT */}
       {activeTab === 'overview' && (
         <div className="space-y-4">
           {profit && (
@@ -345,45 +277,32 @@ export default function DashboardPage() {
               <Card className="border-l-4 border-l-green-500"><CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground"><TrendingUp className="h-4 w-4 text-green-500" />Profit</CardTitle></CardHeader><CardContent><div className="text-2xl font-bold">€ {profit.profit.toLocaleString('de-DE', { minimumFractionDigits: 2 })}</div></CardContent></Card>
               <Card className="border-l-4 border-l-purple-500"><CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground"><DollarSign className="h-4 w-4 text-purple-500" />MRR</CardTitle></CardHeader><CardContent><div className="text-2xl font-bold">€ {profit.mrr.toLocaleString('de-DE', { minimumFractionDigits: 2 })}</div></CardContent></Card>
               <Card className="border-l-4 border-l-yellow-500"><CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground"><Receipt className="h-4 w-4 text-yellow-500" />Transaktionen</CardTitle></CardHeader><CardContent><div className="text-2xl font-bold">{profit.counts.revenue}</div></CardContent></Card>
-              <YearlyGoal />
+              <YearlyGoal goals={goals} />
             </div>
           )}
-          <Card>
-            <CardHeader><CardTitle className="flex items-center gap-2"><TrendingUp className="h-4 w-4" />Profit-Trend mit Vorjahr</CardTitle></CardHeader>
+
+          <Card><CardHeader><CardTitle className="flex items-center gap-2"><TrendingUp className="h-4 w-4" />Profit-Trend mit Vorjahr</CardTitle></CardHeader>
             <CardContent className="h-72">
               <div className="h-full"><Line data={profitLine} options={lineOpts} /></div>
-              <p className="text-xs text-muted-foreground mt-2 text-center">
-                {filteredMonthly.map(d => (
-                  <button key={d.month} onClick={() => openMonthDetail(d.month)} className="inline-block mx-1 px-2 py-0.5 rounded bg-muted hover:bg-primary/20 text-xs transition-colors">{d.month.slice(5)}</button>
-                ))}
-              </p>
+              <p className="text-xs text-muted-foreground mt-2 text-center">{filteredMonthly.map(d => (<button key={d.month} onClick={() => openMonthDetail(d.month)} className="inline-block mx-1 px-2 py-0.5 rounded bg-muted hover:bg-primary/20 text-xs transition-colors">{d.month.slice(5)}</button>))}</p>
             </CardContent>
           </Card>
 
-          {/* Umsatz-Ziel Liniendiagramm */}
           {goalLineChart && (
-            <Card>
-              <CardHeader>
-                <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-                  <CardTitle className="flex items-center gap-2"><Trophy className="h-4 w-4 text-pink-500" />Umsatz vs. Ziel (kumuliert)</CardTitle>
-                  <div className="flex gap-1">
-                    {goalPeriodOptions.map(p => (
-                      <button key={p.value} onClick={() => setGoalPeriod(p.value)} className={`px-2 py-1 text-xs font-medium rounded transition-colors ${goalPeriod === p.value ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-accent'}`}>{p.label}</button>
-                    ))}
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent className="h-72">
-                <div className="h-full"><Line data={goalLineChart} options={lineOpts} /></div>
-              </CardContent>
-            </Card>
+            <Card><CardHeader>
+              <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+                <CardTitle className="flex items-center gap-2"><Trophy className="h-4 w-4 text-pink-500" />Umsatz vs. Ziel (kumuliert)</CardTitle>
+                <div className="flex gap-1">{goalPeriodOptions.map(p => (<button key={p.value} onClick={() => setGoalPeriod(p.value)} className={`px-2 py-1 text-xs font-medium rounded transition-colors ${goalPeriod === p.value ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-accent'}`}>{p.label}</button>))}</div>
+              </div>
+            </CardHeader><CardContent className="h-72"><div className="h-full"><Line data={goalLineChart} options={lineOpts} /></div></CardContent></Card>
           )}
 
+          <Card><CardHeader><CardTitle className="flex items-center gap-2"><TrendingUp className="h-4 w-4 text-blue-500" />Forecast (3 Monate) mit Confidence</CardTitle></CardHeader>
+            <CardContent className="h-72"><ForecastChart token={token} /></CardContent>
+          </Card>
+
           <Card><CardHeader><CardTitle>Verbundene Konten</CardTitle></CardHeader><CardContent>
-            <div className="flex gap-2 flex-wrap">
-              {accounts.length === 0 && <span className="text-muted-foreground text-sm">Keine Stripe-Konten verbunden</span>}
-              {accounts.map((acc: any) => <Badge key={acc.name} variant={acc.mode === 'live' ? 'default' : 'secondary'} className="text-sm">{acc.name} ({acc.mode === 'live' ? 'LIVE' : 'TEST'})</Badge>)}
-            </div>
+            <div className="flex gap-2 flex-wrap">{accounts.length === 0 && <span className="text-muted-foreground text-sm">Keine Stripe-Konten verbunden</span>}{accounts.map((acc: any) => <Badge key={acc.name} variant={acc.mode === 'live' ? 'default' : 'secondary'} className="text-sm">{acc.name} ({acc.mode === 'live' ? 'LIVE' : 'TEST'})</Badge>)}</div>
           </CardContent></Card>
 
           {shopifyShops.length > 0 && (
@@ -394,7 +313,6 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* EINNAHMEN */}
       {activeTab === 'revenue' && (
         <div className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2">
@@ -417,7 +335,6 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* AUSGABEN */}
       {activeTab === 'expenses' && (
         <div className="space-y-4">
           <div className="flex justify-between items-center">
@@ -445,36 +362,30 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* TRANSAKTIONEN */}
       {activeTab === 'transactions' && (
-        <Card>
-          <CardHeader><CardTitle>Letzte Transaktionen</CardTitle></CardHeader>
-          <CardContent>
-            <div className="rounded-md border overflow-x-auto">
-              <table className="w-full text-sm min-w-[600px]">
-                <thead className="border-b bg-muted/50"><tr><th className="px-3 py-2 text-left">ID</th><th className="px-3 py-2 text-left">Account</th><th className="px-3 py-2 text-right">Betrag</th><th className="px-3 py-2 text-left">Status</th><th className="px-3 py-2 text-left">Datum</th></tr></thead>
-                <tbody className="divide-y">
-                  {transactions.length === 0 && <tr><td colSpan={5} className="px-3 py-8 text-center text-muted-foreground">Keine Transaktionen</td></tr>}
-                  {transactions.map((t: any) => (
-                    <tr key={t.id} className="hover:bg-muted/30">
-                      <td className="px-3 py-2 font-mono text-xs">{t.stripe_charge_id?.slice(-12)}</td>
-                      <td className="px-3 py-2">{t.account_name}</td>
-                      <td className="px-3 py-2 text-right">€ {(t.amount || 0).toLocaleString('de-DE', { minimumFractionDigits: 2 })}</td>
-                      <td className="px-3 py-2"><Badge variant={t.paid ? 'default' : 'secondary'} className="text-xs">{t.status}</Badge></td>
-                      <td className="px-3 py-2 text-muted-foreground">{t.created_at ? new Date(t.created_at).toLocaleDateString('de-DE') : '-'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </CardContent>
+        <Card><CardHeader><CardTitle>Letzte Transaktionen</CardTitle></CardHeader>
+          <CardContent><div className="rounded-md border overflow-x-auto">
+            <table className="w-full text-sm min-w-[600px]">
+              <thead className="border-b bg-muted/50"><tr><th className="px-3 py-2 text-left">ID</th><th className="px-3 py-2 text-left">Account</th><th className="px-3 py-2 text-right">Betrag</th><th className="px-3 py-2 text-left">Status</th><th className="px-3 py-2 text-left">Datum</th></tr></thead>
+              <tbody className="divide-y">
+                {transactions.length === 0 && <tr><td colSpan={5} className="px-3 py-8 text-center text-muted-foreground">Keine Transaktionen</td></tr>}
+                {transactions.map((t: any) => (
+                  <tr key={t.id} className="hover:bg-muted/30">
+                    <td className="px-3 py-2 font-mono text-xs">{t.stripe_charge_id?.slice(-12)}</td>
+                    <td className="px-3 py-2">{t.account_name}</td>
+                    <td className="px-3 py-2 text-right">€ {(t.amount || 0).toLocaleString('de-DE', { minimumFractionDigits: 2 })}</td>
+                    <td className="px-3 py-2"><Badge variant={t.paid ? 'default' : 'secondary'} className="text-xs">{t.status}</Badge></td>
+                    <td className="px-3 py-2 text-muted-foreground">{t.created_at ? new Date(t.created_at).toLocaleDateString('de-DE') : '-'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div></CardContent>
         </Card>
       )}
 
-      {/* ALERTS */}
       {activeTab === 'alerts' && (
-        <Card>
-          <CardHeader><CardTitle className="flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-yellow-500" />Alerts ({activeAlerts.length})</CardTitle></CardHeader>
+        <Card><CardHeader><CardTitle className="flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-yellow-500" />Alerts ({activeAlerts.length})</CardTitle></CardHeader>
           <CardContent>
             {activeAlerts.length === 0 ? <p className="text-muted-foreground">Keine aktiven Alerts.</p> : (
               <div className="space-y-2">{activeAlerts.map(a => (
