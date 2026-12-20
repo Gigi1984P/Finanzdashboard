@@ -35,7 +35,7 @@ export default function StripeAdminPage() {
 
   const fetchAccounts = async () => {
     if (!token) return;
-    const res = await fetch('/api/admin/stripe-accounts', { headers: { Authorization: `Bearer ${token}` } });
+    const res = await fetch('/api/admin/integrations-accounts', { headers: { Authorization: `Bearer ${token}` } });
     const data = await res.json();
     setAccounts(data.accounts || []);
     setLoading(false);
@@ -50,7 +50,7 @@ export default function StripeAdminPage() {
     setError('');
     if (!token) return;
 
-    const res = await fetch('/api/admin/stripe-accounts', {
+    const res = await fetch('/api/admin/integrations-accounts', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify({ name: newName, secret_key: newKey, mode: newMode }),
@@ -69,7 +69,7 @@ export default function StripeAdminPage() {
   const deleteAccount = async (id: number) => {
     if (!confirm('Account wirklich löschen?')) return;
     if (!token) return;
-    await fetch(`/api/admin/stripe-accounts/${id}`, {
+    await fetch(`/api/admin/integrations-accounts/${id}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${token}` },
     });
@@ -88,7 +88,7 @@ export default function StripeAdminPage() {
     if (!token) return;
     const body: any = { name: editName, mode: editMode, active: editActive };
     if (editKey.trim()) body.secret_key = editKey;
-    const res = await fetch(`/api/admin/stripe-accounts/${id}`, {
+    const res = await fetch(`/api/admin/integrations-accounts/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: JSON.stringify(body),

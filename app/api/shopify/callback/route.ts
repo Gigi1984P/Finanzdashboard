@@ -14,12 +14,12 @@ export async function GET(req: NextRequest) {
   const shop = searchParams.get('shop');
 
   if (!code || !state || !shop) {
-    return NextResponse.redirect(`${BASE_URL}/admin/stripe?error=missing_params`);
+    return NextResponse.redirect(`${BASE_URL}/admin/integrations?error=missing_params`);
   }
 
   const stateResult = await pool.query('SELECT * FROM shopify_oauth_states WHERE state = $1', [state]);
   if (stateResult.rows.length === 0) {
-    return NextResponse.redirect(`${BASE_URL}/admin/stripe?error=invalid_state`);
+    return NextResponse.redirect(`${BASE_URL}/admin/integrations?error=invalid_state`);
   }
   const stateData = stateResult.rows[0];
 
@@ -44,14 +44,14 @@ export async function GET(req: NextRequest) {
   });
 
   if (!tokenRes.ok) {
-    return NextResponse.redirect(`${BASE_URL}/admin/stripe?error=token_exchange_failed`);
+    return NextResponse.redirect(`${BASE_URL}/admin/integrations?error=token_exchange_failed`);
   }
 
   const tokenData = await tokenRes.json();
   const accessToken = tokenData.access_token;
 
   if (!accessToken) {
-    return NextResponse.redirect(`${BASE_URL}/admin/stripe?error=no_token`);
+    return NextResponse.redirect(`${BASE_URL}/admin/integrations?error=no_token`);
   }
 
   // Shop-Info holen
@@ -71,7 +71,7 @@ export async function GET(req: NextRequest) {
   // Orders sync starten
   await syncShopifyOrders(shop, accessToken);
 
-  return NextResponse.redirect(`${BASE_URL}/admin/stripe?shopify=connected`);
+  return NextResponse.redirect(`${BASE_URL}/admin/integrations?shopify=connected`);
 }
 
 async function syncShopifyOrders(shop: string, accessToken: string) {

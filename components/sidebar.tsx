@@ -12,7 +12,7 @@ const navItems = [
   { href: '/expenses', label: 'Ausgaben', icon: DollarSign },
   { href: '/calendar', label: 'Kalender', icon: Calendar },
   { href: '/admin', label: 'Benutzerverwaltung', icon: Users, admin: true },
-  { href: '/admin/stripe', label: 'Stripe Accounts', icon: CreditCard, admin: true },
+  { href: '/admin/integrations', label: 'Integrationen', icon: CreditCard, admin: true },
 ];
 
 export function Sidebar({ user }: { user: { name?: string; email: string; role?: string } | null }) {
