@@ -22,10 +22,10 @@ export async function GET(req: NextRequest) {
   const shop = searchParams.get('shop');
   if (!shop) return NextResponse.json({ error: 'Shop fehlt' }, { status: 400 });
 
-  const state = crypto.randomBytes(16).toString('hex');
-  const userId = (decoded as any).userId;
+  const userId = (decoded as any).id;
 
-  // State speichern
+  const state = crypto.randomBytes(16).toString('hex');
+
   await pool.query(
     'INSERT INTO shopify_oauth_states (state, shop, user_id, created_at) VALUES ($1, $2, $3, NOW()) ON CONFLICT (state) DO UPDATE SET shop = $2, user_id = $3, created_at = NOW()',
     [state, shop, userId]

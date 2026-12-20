@@ -5,21 +5,21 @@ const SHOPIFY_CLIENT_ID = process.env.SHOPIFY_CLIENT_ID || '09b80c5606f2f65246cc
 const SHOPIFY_CLIENT_SECRET = process.env.SHOPIFY_CLIENT_SECRET || '';
 const REDIRECT_URI = process.env.SHOPIFY_REDIRECT_URI || 'https://finanzdashboard-roan.vercel.app/api/shopify/callback';
 
+const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || 'https://finanzdashboard-roan.vercel.app';
+
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
   const code = searchParams.get('code');
   const state = searchParams.get('state');
   const shop = searchParams.get('shop');
-  const hmac = searchParams.get('hmac');
 
   if (!code || !state || !shop) {
-    return NextResponse.redirect('/admin/stripe?error=missing_params');
+    return NextResponse.redirect(`${BASE_URL}/admin/stripe?error=missing_params`);
   }
 
-  // State validieren
   const stateResult = await pool.query('SELECT * FROM shopify_oauth_states WHERE state = $1', [state]);
   if (stateResult.rows.length === 0) {
-    return NextResponse.redirect('/admin/stripe?error=invalid_state');
+    return NextResponse.redirect(`${BASE_URL}/admin/stripe?error=invalid_state`);
   }
   const stateData = stateResult.rows[0];
 
@@ -44,14 +44,14 @@ export async function GET(req: NextRequest) {
   });
 
   if (!tokenRes.ok) {
-    return NextResponse.redirect('/admin/stripe?error=token_exchange_failed');
+    return NextResponse.redirect(`${BASE_URL}/admin/stripe?error=token_exchange_failed`);
   }
 
   const tokenData = await tokenRes.json();
   const accessToken = tokenData.access_token;
 
   if (!accessToken) {
-    return NextResponse.redirect('/admin/stripe?error=no_token');
+    return NextResponse.redirect(`${BASE_URL}/admin/stripe?error=no_token`);
   }
 
   // Shop-Info holen
@@ -71,7 +71,7 @@ export async function GET(req: NextRequest) {
   // Orders sync starten
   await syncShopifyOrders(shop, accessToken);
 
-  return NextResponse.redirect('/admin/stripe?shopify=connected');
+  return NextResponse.redirect(`${BASE_URL}/admin/stripe?shopify=connected`);
 }
 
 async function syncShopifyOrders(shop: string, accessToken: string) {
