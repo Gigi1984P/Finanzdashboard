@@ -1,27 +1,50 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import express from 'express';
+import { Pool } from 'pg';
 
 const app = express();
 app.use(express.json());
 
-// Simple in-memory data (no Postgres on Vercel serverless without external DB)
-const portfolios = [
-  { id: 1, name: 'Bitcoin Depot', symbol: 'BTC', amount: 0.5, avg_price: 45000, current_price: 52000, currency: 'EUR' },
-  { id: 2, name: 'Ethereum Depot', symbol: 'ETH', amount: 5.0, avg_price: 2800, current_price: 3100, currency: 'EUR' },
-  { id: 3, name: 'Tesla Aktien', symbol: 'TSLA', amount: 10, avg_price: 180, current_price: 220, currency: 'USD' },
-];
-
-app.get('/api/health', (_req, res) => {
-  res.json({ status: 'ok', env: 'vercel' });
+// Global pool for serverless reuse
+const pool = new Pool({
+  host: process.env.DB_HOST,
+  port: parseInt(process.env.DB_PORT || '5432'),
+  database: process.env.DB_NAME,
+  user: process.env.DB_USER,
+  password: process.env.DB_PASS,
+  ssl: { rejectUnauthorized: false },
 });
 
-app.get('/api/dashboard', (_req, res) => {
-  res.json({ portfolios, transactions: [] });
+app.get('/api/health', async (_req, res) => {
+  try {
+    const result = await pool.query('SELECT NOW() as now');
+    res.json({ status: 'ok', db: result.rows[0].now });
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: (err as Error).message });
+  }
 });
 
-app.post('/api/upload', (req, res) => {
-  const { data, filename } = req.body;
-  res.json({ success: true, filename, rows: data?.length || 0 });
+app.get('/api/dashboard', async (_req, res) => {
+  try {
+    const portfolios = await pool.query('SELECT * FROM portfolios ORDER BY name');
+    const transactions = await pool.query('SELECT * FROM transactions ORDER BY date DESC LIMIT 100');
+    res.json({ portfolios: portfolios.rows, transactions: transactions.rows });
+  } catch (err) {
+    res.status(500).json({ error: (err as Error).message });
+  }
+});
+
+app.post('/api/upload', async (req, res) => {
+  try {
+    const { data, filename } = req.body;
+    await pool.query(
+      'INSERT INTO uploads (filename, data, created_at) VALUES ($1, $2, NOW()) RETURNING id',
+      [filename, JSON.stringify(data)]
+    );
+    res.json({ success: true, rows: data.length });
+  } catch (err) {
+    res.status(500).json({ error: (err as Error).message });
+  }
 });
 
 // Export handler for Vercel
