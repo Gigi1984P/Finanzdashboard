@@ -10,7 +10,9 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { TrendingUp, TrendingDown, DollarSign, Receipt, AlertTriangle, Download, Plus, X, ShoppingCart, Store, Activity } from 'lucide-react';
+import {
+  TrendingUp, TrendingDown, DollarSign, Receipt, AlertTriangle, Download, X, ShoppingCart, Store, Activity, CalendarDays
+} from 'lucide-react';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, LineElement, PointElement, ArcElement, Title, Tooltip, Legend, Filler);
 
@@ -38,8 +40,16 @@ const tabs = [
   { id: 'alerts', label: 'Alerts', icon: AlertTriangle },
 ];
 
+const periodOptions = [
+  { label: 'Letzte 30 Tage', value: '30d' },
+  { label: 'Dieses Quartal', value: 'qtd' },
+  { label: 'Dieses Jahr', value: 'ytd' },
+  { label: 'Letztes Jahr', value: 'ly' },
+];
+
 export default function DashboardPage() {
   const [activeTab, setActiveTab] = useState('overview');
+  const [period, setPeriod] = useState('ytd');
   const [stripeData, setStripeData] = useState<any>(null);
   const [profit, setProfit] = useState<ProfitData | null>(null);
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
@@ -64,15 +74,16 @@ export default function DashboardPage() {
 
   const loadAll = async () => {
     if (!token) return;
+    const headers = { Authorization: `Bearer ${token}` };
     const [r1, r2, r3, r4, r5, r6, r7, r8] = await Promise.all([
-      fetch('/api/stripe', { headers: { Authorization: `Bearer ${token}` } }).catch(() => null),
-      fetch('/api/profit', { headers: { Authorization: `Bearer ${token}` } }).catch(() => null),
-      fetch('/api/alerts', { headers: { Authorization: `Bearer ${token}` } }).catch(() => null),
-      fetch('/api/profit/chart', { headers: { Authorization: `Bearer ${token}` } }).catch(() => null),
-      fetch('/api/expenses/category', { headers: { Authorization: `Bearer ${token}` } }).catch(() => null),
-      fetch('/api/shopify/shops', { headers: { Authorization: `Bearer ${token}` } }).catch(() => null),
-      fetch('/api/transactions?limit=50', { headers: { Authorization: `Bearer ${token}` } }).catch(() => null),
-      fetch('/api/health/system', { headers: { Authorization: `Bearer ${token}` } }).catch(() => null),
+      fetch('/api/stripe', { headers }).catch(() => null),
+      fetch('/api/profit', { headers }).catch(() => null),
+      fetch('/api/alerts', { headers }).catch(() => null),
+      fetch('/api/profit/chart', { headers }).catch(() => null),
+      fetch('/api/expenses/category', { headers }).catch(() => null),
+      fetch('/api/shopify/shops', { headers }).catch(() => null),
+      fetch('/api/transactions?limit=50', { headers }).catch(() => null),
+      fetch('/api/health/system', { headers }).catch(() => null),
     ]);
     const d1 = r1 ? await r1.json() : null;
     const d2 = r2 ? await r2.json() : null;
@@ -127,25 +138,53 @@ export default function DashboardPage() {
 
   if (loading) return <div className="text-muted-foreground">Laden...</div>;
 
+  // Filter monthlyData by selected period
+  const filteredMonthly = (() => {
+    const now = new Date();
+    const currentYear = now.getFullYear();
+    const currentMonth = now.getMonth() + 1;
+
+    switch (period) {
+      case '30d': {
+        const cutoff = new Date();
+        cutoff.setDate(cutoff.getDate() - 30);
+        return monthlyData.filter(d => new Date(d.month + '-01') >= cutoff);
+      }
+      case 'qtd': {
+        const qStartMonth = Math.floor((currentMonth - 1) / 3) * 3 + 1;
+        return monthlyData.filter(d => {
+          const [y, m] = d.month.split('-').map(Number);
+          return y === currentYear && m >= qStartMonth;
+        });
+      }
+      case 'ly': {
+        return monthlyData.filter(d => d.month.startsWith(String(currentYear - 1)));
+      }
+      case 'ytd':
+      default:
+        return monthlyData;
+    }
+  })();
+
   const accounts = stripeData?.accounts || [];
   const activeAlerts = alerts.filter(a => a.active);
-  const labels = monthlyData.map(d => d.month.slice(5));
+  const labels = filteredMonthly.map(d => d.month.slice(5));
 
-  const profitColors = monthlyData.map(d => d.profit >= 0 ? 'rgba(34,197,94,1)' : 'rgba(239,68,68,1)');
+  const profitColors = filteredMonthly.map(d => d.profit >= 0 ? 'rgba(34,197,94,1)' : 'rgba(239,68,68,1)');
   const profitLine = {
     labels,
     datasets: [
-      { label: 'Aktuelles Jahr', data: monthlyData.map(d => d.profit), borderColor: 'rgba(34,197,94,0.8)', backgroundColor: 'rgba(34,197,94,0.1)', fill: true, pointRadius: 5, pointBackgroundColor: profitColors },
-      { label: 'Vorjahr', data: prevMonthlyData.map(d => d.profit), borderColor: 'rgba(161,161,170,0.5)', borderDash: [5,5], pointRadius: 3, fill: false },
+      { label: 'Aktuelles Jahr', data: filteredMonthly.map(d => d.profit), borderColor: 'rgba(34,197,94,0.8)', backgroundColor: 'rgba(34,197,94,0.1)', fill: true, pointRadius: 5, pointBackgroundColor: profitColors },
+      { label: 'Vorjahr', data: prevMonthlyData.slice(-filteredMonthly.length).map(d => d.profit), borderColor: 'rgba(161,161,170,0.5)', borderDash: [5,5], pointRadius: 3, fill: false },
     ],
   };
 
   const stackedRevenue = { labels, datasets: [
-    { label: 'Stripe', data: monthlyData.map(d => d.stripe), backgroundColor: 'rgba(59,130,246,0.8)', borderRadius: 4 },
-    { label: 'Shopify', data: monthlyData.map(d => d.shopify), backgroundColor: 'rgba(168,85,247,0.8)', borderRadius: 4 },
+    { label: 'Stripe', data: filteredMonthly.map(d => d.stripe), backgroundColor: 'rgba(59,130,246,0.8)', borderRadius: 4 },
+    { label: 'Shopify', data: filteredMonthly.map(d => d.shopify), backgroundColor: 'rgba(168,85,247,0.8)', borderRadius: 4 },
   ]};
-  const expenseBar = { labels, datasets: [{ label: 'Ausgaben', data: monthlyData.map(d => d.expenses), backgroundColor: 'rgba(239,68,68,0.8)', borderRadius: 4 }] };
-  const sourcePie = { labels: ['Stripe', 'Shopify'], datasets: [{ data: [profit?.revenue || 0, monthlyData.reduce((s, d) => s + d.shopify, 0)], backgroundColor: ['rgba(59,130,246,0.8)', 'rgba(168,85,247,0.8)'], borderWidth: 0 }] };
+  const expenseBar = { labels, datasets: [{ label: 'Ausgaben', data: filteredMonthly.map(d => d.expenses), backgroundColor: 'rgba(239,68,68,0.8)', borderRadius: 4 }] };
+  const sourcePie = { labels: ['Stripe', 'Shopify'], datasets: [{ data: [profit?.revenue || 0, filteredMonthly.reduce((s, d) => s + d.shopify, 0)], backgroundColor: ['rgba(59,130,246,0.8)', 'rgba(168,85,247,0.8)'], borderWidth: 0 }] };
   const categoryColors: Record<string, string> = { hosting: 'rgba(239,68,68,0.8)', software: 'rgba(59,130,246,0.8)', marketing: 'rgba(168,85,247,0.8)', personal: 'rgba(251,191,36,0.8)', steuern: 'rgba(34,197,94,0.8)', sonstiges: 'rgba(161,161,170,0.8)' };
   const categoryChart = { labels: categoryData.map(d => d.category.charAt(0).toUpperCase() + d.category.slice(1)), datasets: [{ data: categoryData.map(d => d.amount), backgroundColor: categoryData.map(d => categoryColors[d.category] || categoryColors.sonstiges), borderWidth: 0 }] };
 
@@ -172,6 +211,26 @@ export default function DashboardPage() {
           )}
           <Button variant="outline" size="sm" onClick={exportCSV} className="gap-1"><Download className="h-3 w-3" />CSV</Button>
           {activeAlerts.length > 0 && <Badge variant="destructive">{activeAlerts.length} Alerts</Badge>}
+        </div>
+      </div>
+
+      {/* Zeitraum-Selektor */}
+      <div className="flex items-center gap-2">
+        <CalendarDays className="h-4 w-4 text-muted-foreground" />
+        <div className="flex gap-1">
+          {periodOptions.map(p => (
+            <button
+              key={p.value}
+              onClick={() => setPeriod(p.value)}
+              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
+                period === p.value
+                  ? 'bg-primary text-primary-foreground'
+                  : 'bg-muted text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+              }`}
+            >
+              {p.label}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -251,7 +310,7 @@ export default function DashboardPage() {
                 <Line data={profitLine} options={lineOpts} />
               </div>
               <p className="text-xs text-muted-foreground mt-2 text-center">
-                {monthlyData.map((d, i) => (
+                {filteredMonthly.map((d) => (
                   <button key={d.month} onClick={() => openMonthDetail(d.month)} className="inline-block mx-1 px-2 py-0.5 rounded bg-muted hover:bg-primary/20 text-xs transition-colors">
                     {d.month.slice(5)}
                   </button>
