@@ -44,12 +44,27 @@ export async function GET(req: NextRequest) {
     }
     const expenseResult = await pool.query(expenseQuery);
 
-    const revenue = Number(revenueResult.rows[0].revenue) / 100;
+    // Shopify Revenue hinzufügen
+    let shopifyQuery = `
+      SELECT COALESCE(SUM(total_price), 0) as revenue, COUNT(*) as count
+      FROM shopify_orders
+      WHERE created_at >= date_trunc('month', NOW())
+    `;
+    if (month) {
+      shopifyQuery = `
+        SELECT COALESCE(SUM(total_price), 0) as revenue, COUNT(*) as count
+        FROM shopify_orders
+        WHERE created_at >= '${month}-01'::date
+        AND created_at < ('${month}-01'::date + interval '1 month')
+      `;
+    }
+    const shopifyResult = await pool.query(shopifyQuery);
+
+    const revenue = (Number(revenueResult.rows[0].revenue) + Number(shopifyResult.rows[0].revenue)) / 100;
+    const revenueCount = Number(revenueResult.rows[0].count) + Number(shopifyResult.rows[0].count);
     const expenses = Number(expenseResult.rows[0].expenses) / 100;
     const profit = revenue - expenses;
     const margin = revenue > 0 ? (profit / revenue) * 100 : 0;
-
-    // MRR (Subscriptions letzter Monat)
     const mrrResult = await pool.query(`
       SELECT COALESCE(SUM(amount), 0) as mrr
       FROM stripe_payments

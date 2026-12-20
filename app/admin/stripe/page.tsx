@@ -275,6 +275,21 @@ function ShopifySection() {
     setShopifyShops(shopifyShops.filter(s => s.shop_domain !== shop));
   };
 
+  const syncShopify = async () => {
+    if (!token) return;
+    setShopifyLoading(true);
+    const res = await fetch('/api/shopify/sync', { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+    const data = await res.json();
+    if (data.success) {
+      alert(`${data.synced} Orders synchronisiert`);
+      // Shops neu laden
+      fetch('/api/shopify/shops', { headers: { Authorization: `Bearer ${token}` } })
+        .then(r => r.json())
+        .then(d => setShopifyShops(d.shops || []));
+    }
+    setShopifyLoading(false);
+  };
+
   return (
     <Card>
       <CardHeader>
@@ -290,6 +305,9 @@ function ShopifySection() {
           />
           <Button onClick={connectShopify} disabled={shopifyLoading}>
             {shopifyLoading ? 'Laden...' : 'Mit Shopify verbinden'}
+          </Button>
+          <Button variant="outline" onClick={syncShopify} disabled={shopifyLoading}>
+            <RefreshCw className="h-4 w-4 mr-2" /> Sync
           </Button>
         </div>
         {shopifyShops.length > 0 && (
