@@ -4,13 +4,14 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { LayoutDashboard, Users, Calendar, ArrowLeftRight, LogOut } from 'lucide-react';
+import { LayoutDashboard, Users, Calendar, ArrowLeftRight, LogOut, CreditCard } from 'lucide-react';
 
 const navItems = [
   { href: '/', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/transactions', label: 'Transaktionen', icon: ArrowLeftRight },
   { href: '/calendar', label: 'Kalender', icon: Calendar },
   { href: '/admin', label: 'Benutzerverwaltung', icon: Users, admin: true },
+  { href: '/admin/stripe', label: 'Stripe Accounts', icon: CreditCard, admin: true },
 ];
 
 export function Sidebar({ user }: { user: { name?: string; email: string; role?: string } | null }) {
