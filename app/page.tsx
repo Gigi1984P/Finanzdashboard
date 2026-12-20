@@ -14,7 +14,7 @@ import {
   Legend,
   Filler,
 } from 'chart.js';
-import { Bar, Line, Doughnut } from 'react-chartjs-2';
+import { Bar, Line, Doughnut, Pie } from 'react-chartjs-2';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -22,7 +22,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
   TrendingUp, TrendingDown, DollarSign, Receipt, AlertTriangle,
-  Download, Plus, X, ChevronDown, ChevronUp, Smartphone
+  Download, Plus, X, ShoppingCart, Store
 } from 'lucide-react';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, LineElement, PointElement, ArcElement, Title, Tooltip, Legend, Filler);
@@ -46,8 +46,23 @@ const lineOpts = {
 const doughnutOpts = {
   responsive: true,
   maintainAspectRatio: false,
+  plugins: { legend: { position: 'bottom' as const, labels: { color: '#a1a1aa', boxWidth: 12, padding: 8 } } },
+  cutout: '65%',
+};
+
+const pieOpts = {
+  responsive: true,
+  maintainAspectRatio: false,
+  plugins: { legend: { position: 'bottom' as const, labels: { color: '#a1a1aa', boxWidth: 12, padding: 8 } } },
+};
+
+const stackedOpts = {
+  ...chartBase,
   plugins: { legend: { position: 'bottom' as const, labels: { color: '#a1a1aa' } } },
-  cutout: '70%',
+  scales: {
+    x: { stacked: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#a1a1aa' } },
+    y: { stacked: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#a1a1aa' } },
+  },
 };
 
 interface ProfitData {
@@ -55,8 +70,10 @@ interface ProfitData {
   mrr: number; growth: number; counts: { revenue: number; expenses: number };
 }
 
-interface AlertItem {
-  id: number; type: string; message: string; threshold: number; active: boolean;
+interface AlertItem { id: number; type: string; message: string; threshold: number; active: boolean; }
+
+interface MonthlyData {
+  month: string; stripe: number; shopify: number; expenses: number; profit: number;
 }
 
 export default function DashboardPage() {
@@ -64,9 +81,10 @@ export default function DashboardPage() {
   const [chartData, setChartData] = useState<any>(null);
   const [profit, setProfit] = useState<ProfitData | null>(null);
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
+  const [monthlyData, setMonthlyData] = useState<MonthlyData[]>([]);
+  const [categoryData, setCategoryData] = useState<any[]>([]);
   const [showAddExpense, setShowAddExpense] = useState(false);
   const [showAlerts, setShowAlerts] = useState(false);
-  const [showTransactions, setShowTransactions] = useState(false);
   const [transactions, setTransactions] = useState<any[]>([]);
   const [expenseForm, setExpenseForm] = useState({ description: '', amount: '', category: 'sonstiges', account_name: 'allgemein' });
   const [loading, setLoading] = useState(true);
@@ -85,20 +103,26 @@ export default function DashboardPage() {
 
   const loadAll = async () => {
     if (!token) return;
-    const [r1, r2, r3, r4] = await Promise.all([
+    const [r1, r2, r3, r4, r5, r6] = await Promise.all([
       fetch('/api/stripe', { headers: { Authorization: `Bearer ${token}` } }).catch(() => null),
       fetch('/api/stripe/chart', { headers: { Authorization: `Bearer ${token}` } }).catch(() => null),
       fetch('/api/profit', { headers: { Authorization: `Bearer ${token}` } }).catch(() => null),
       fetch('/api/alerts', { headers: { Authorization: `Bearer ${token}` } }).catch(() => null),
+      fetch('/api/profit/chart', { headers: { Authorization: `Bearer ${token}` } }).catch(() => null),
+      fetch('/api/expenses/category', { headers: { Authorization: `Bearer ${token}` } }).catch(() => null),
     ]);
     const d1 = r1 ? await r1.json() : null;
     const d2 = r2 ? await r2.json() : null;
     const d3 = r3 ? await r3.json() : null;
     const d4 = r4 ? await r4.json() : null;
+    const d5 = r5 ? await r5.json() : null;
+    const d6 = r6 ? await r6.json() : null;
     setStripeData(d1);
     setChartData(d2);
     setProfit(d3);
     setAlerts(d4?.alerts || []);
+    setMonthlyData(d5?.data || []);
+    setCategoryData(d6?.data || []);
     setLoading(false);
   };
 
@@ -131,37 +155,73 @@ export default function DashboardPage() {
     const res = await fetch('/api/transactions?limit=50', { headers: { Authorization: `Bearer ${token}` } });
     const data = await res.json();
     setTransactions(data.charges || []);
-    setShowTransactions(true);
   };
 
   if (loading) return <div className="text-muted-foreground">Laden...</div>;
 
   const accounts = stripeData?.accounts || [];
-  const monthlyTotal = chartData?.monthlyTotal || [];
-  const labels = monthlyTotal.map((m: any) => m.month).reverse();
-  const revenues = monthlyTotal.map((m: any) => m.revenue).reverse();
-
-  const barChart = {
-    labels,
-    datasets: [{ label: 'Einnahmen (€)', data: revenues, backgroundColor: 'rgba(59,130,246,0.8)', borderRadius: 4, barThickness: mobileView ? 12 : 24 }],
-  };
-
-  const lineChart = {
-    labels,
-    datasets: [{ label: 'Einnahmen (€)', data: revenues, borderColor: 'rgba(168,85,247,0.8)', backgroundColor: 'rgba(168,85,247,0.2)', fill: true, pointRadius: 4, pointBackgroundColor: 'rgba(168,85,247,1)' }],
-  };
-
-  const liveTotal = accounts.filter((a: any) => a.mode === 'live').reduce((s: number, a: any) => s + a.totalRevenue, 0);
-  const testTotal = accounts.filter((a: any) => a.mode === 'test').reduce((s: number, a: any) => s + a.totalRevenue, 0);
-
   const activeAlerts = alerts.filter(a => a.active);
+
+  // Neue Chart-Daten
+  const labels = monthlyData.map(d => d.month.slice(5)); // MM
+  
+  const stackedRevenue = {
+    labels,
+    datasets: [
+      { label: 'Stripe', data: monthlyData.map(d => d.stripe), backgroundColor: 'rgba(59,130,246,0.8)', borderRadius: 4 },
+      { label: 'Shopify', data: monthlyData.map(d => d.shopify), backgroundColor: 'rgba(168,85,247,0.8)', borderRadius: 4 },
+    ],
+  };
+
+  const expenseBar = {
+    labels,
+    datasets: [{ label: 'Ausgaben', data: monthlyData.map(d => d.expenses), backgroundColor: 'rgba(239,68,68,0.8)', borderRadius: 4 }],
+  };
+
+  const profitColors = monthlyData.map(d => d.profit >= 0 ? 'rgba(34,197,94,1)' : 'rgba(239,68,68,1)');
+  const profitLine = {
+    labels,
+    datasets: [{
+      label: 'Profit',
+      data: monthlyData.map(d => d.profit),
+      borderColor: 'rgba(34,197,94,0.8)',
+      backgroundColor: 'rgba(34,197,94,0.1)',
+      fill: true,
+      pointRadius: 5,
+      pointBackgroundColor: profitColors,
+    }],
+  };
+
+  const sourcePie = {
+    labels: ['Stripe', 'Shopify'],
+    datasets: [{
+      data: [profit?.revenue || 0, monthlyData.reduce((s, d) => s + d.shopify, 0)],
+      backgroundColor: ['rgba(59,130,246,0.8)', 'rgba(168,85,247,0.8)'],
+      borderWidth: 0,
+    }],
+  };
+
+  const categoryColors = {
+    hosting: 'rgba(239,68,68,0.8)', software: 'rgba(59,130,246,0.8)',
+    marketing: 'rgba(168,85,247,0.8)', personal: 'rgba(251,191,36,0.8)',
+    steuern: 'rgba(34,197,94,0.8)', sonstiges: 'rgba(161,161,170,0.8)',
+  };
+
+  const categoryChart = {
+    labels: categoryData.map(d => d.category.charAt(0).toUpperCase() + d.category.slice(1)),
+    datasets: [{
+      data: categoryData.map(d => d.amount),
+      backgroundColor: categoryData.map(d => categoryColors[d.category as keyof typeof categoryColors] || categoryColors.sonstiges),
+      borderWidth: 0,
+    }],
+  };
 
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Stripe Einnahmen</h1>
+          <h1 className="text-2xl font-bold">Finanzdashboard</h1>
           {profit && (
             <p className="text-sm text-muted-foreground">
               Marge: <span className={profit.margin >= 0 ? 'text-green-500' : 'text-red-500'}>{profit.margin}%</span>
@@ -171,19 +231,11 @@ export default function DashboardPage() {
           )}
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={() => setShowAddExpense(!showAddExpense)} className="gap-1">
-            <Plus className="h-3 w-3" /> Ausgabe
-          </Button>
-          <Button variant="outline" size="sm" onClick={() => exportCSV()} className="gap-1">
-            <Download className="h-3 w-3" /> CSV
-          </Button>
-          <Button variant="outline" size="sm" onClick={loadTransactions} className="gap-1">
-            <Receipt className="h-3 w-3" /> Transaktionen
-          </Button>
+          <Button variant="outline" size="sm" onClick={() => setShowAddExpense(!showAddExpense)} className="gap-1"><Plus className="h-3 w-3" /> Ausgabe</Button>
+          <Button variant="outline" size="sm" onClick={() => exportCSV()} className="gap-1"><Download className="h-3 w-3" /> CSV</Button>
+          <Button variant="outline" size="sm" onClick={loadTransactions} className="gap-1"><Receipt className="h-3 w-3" /> Transaktionen</Button>
           {activeAlerts.length > 0 && (
-            <Button variant="destructive" size="sm" onClick={() => setShowAlerts(!showAlerts)} className="gap-1">
-              <AlertTriangle className="h-3 w-3" /> {activeAlerts.length}
-            </Button>
+            <Button variant="destructive" size="sm" onClick={() => setShowAlerts(!showAlerts)} className="gap-1"><AlertTriangle className="h-3 w-3" /> {activeAlerts.length}</Button>
           )}
         </div>
       </div>
@@ -216,10 +268,7 @@ export default function DashboardPage() {
                 </select>
               </div>
               <div className="space-y-1"><Label className="text-xs">Account</Label><Input value={expenseForm.account_name} onChange={e => setExpenseForm({...expenseForm, account_name: e.target.value})} /></div>
-              <div className="flex items-end gap-2">
-                <Button type="submit" size="sm">Speichern</Button>
-                <Button type="button" variant="ghost" size="sm" onClick={() => setShowAddExpense(false)}>Abbrechen</Button>
-              </div>
+              <div className="flex items-end gap-2"><Button type="submit" size="sm">Speichern</Button><Button type="button" variant="ghost" size="sm" onClick={() => setShowAddExpense(false)}>Abbrechen</Button></div>
             </form>
           </CardContent>
         </Card>
@@ -251,17 +300,36 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* Charts */}
+      {/* Chart Row 1: Stacked Revenue + Expenses */}
       <div className="grid gap-4 md:grid-cols-2">
-        <Card><CardHeader><CardTitle>Monatliche Einnahmen</CardTitle></CardHeader><CardContent className={mobileView ? 'h-40' : 'h-64'}><Bar data={barChart} options={chartBase} /></CardContent></Card>
-        <Card><CardHeader><CardTitle>Trend (12 Monate)</CardTitle></CardHeader><CardContent className={mobileView ? 'h-40' : 'h-64'}><Line data={lineChart} options={lineOpts} /></CardContent></Card>
+        <Card>
+          <CardHeader><CardTitle className="flex items-center gap-2"><ShoppingCart className="h-4 w-4" /> Einnahmen nach Quelle</CardTitle></CardHeader>
+          <CardContent className={mobileView ? 'h-40' : 'h-64'}><Bar data={stackedRevenue} options={stackedOpts} /></CardContent>
+        </Card>
+        <Card>
+          <CardHeader><CardTitle className="flex items-center gap-2"><TrendingDown className="h-4 w-4" /> Ausgaben pro Monat</CardTitle></CardHeader>
+          <CardContent className={mobileView ? 'h-40' : 'h-64'}><Bar data={expenseBar} options={chartBase} /></CardContent>
+        </Card>
       </div>
 
+      {/* Chart Row 2: Profit-Trend + Source Pie */}
+      <div className="grid gap-4 md:grid-cols-3">
+        <Card className="md:col-span-2">
+          <CardHeader><CardTitle className="flex items-center gap-2"><TrendingUp className="h-4 w-4" /> Profit-Trend (12 Monate)</CardTitle></CardHeader>
+          <CardContent className={mobileView ? 'h-40' : 'h-64'}><Line data={profitLine} options={lineOpts} /></CardContent>
+        </Card>
+        <Card>
+          <CardHeader><CardTitle className="flex items-center gap-2"><Store className="h-4 w-4" /> Revenue by Source</CardTitle></CardHeader>
+          <CardContent className="h-56 flex justify-center"><Pie data={sourcePie} options={pieOpts} /></CardContent>
+        </Card>
+      </div>
+
+      {/* Chart Row 3: Category Doughnut + Account Cards */}
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
-          <CardHeader><CardTitle>Live vs Test</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="flex items-center gap-2"><Receipt className="h-4 w-4" /> Ausgaben nach Kategorie</CardTitle></CardHeader>
           <CardContent className="h-56 flex justify-center">
-            <Doughnut data={{ labels: ['Live', 'Test'], datasets: [{ data: [liveTotal, testTotal], backgroundColor: ['rgba(34,197,94,0.8)', 'rgba(251,191,36,0.8)'], borderWidth: 0 }] }} options={doughnutOpts} />
+            {categoryData.length > 0 ? <Doughnut data={categoryChart} options={doughnutOpts} /> : <p className="text-muted-foreground text-sm mt-20">Keine Ausgaben</p>}
           </CardContent>
         </Card>
         <Card className="md:col-span-2">
@@ -287,13 +355,10 @@ export default function DashboardPage() {
         </Card>
       </div>
 
-      {/* Transactions Detail */}
-      {showTransactions && (
+      {/* Transactions */}
+      {transactions.length > 0 && (
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle>Letzte Transaktionen</CardTitle>
-            <Button variant="ghost" size="sm" onClick={() => setShowTransactions(false)}><X className="h-4 w-4" /></Button>
-          </CardHeader>
+          <CardHeader className="flex flex-row items-center justify-between"><CardTitle>Letzte Transaktionen</CardTitle><Button variant="ghost" size="sm" onClick={() => setTransactions([])}><X className="h-4 w-4" /></Button></CardHeader>
           <CardContent>
             <div className="rounded-md border overflow-x-auto">
               <table className="w-full text-sm min-w-[600px]">
@@ -306,32 +371,6 @@ export default function DashboardPage() {
                       <td className="px-3 py-2 text-right">€ {(t.amount || 0).toLocaleString('de-DE', { minimumFractionDigits: 2 })}</td>
                       <td className="px-3 py-2"><Badge variant={t.paid ? 'default' : 'secondary'} className="text-xs">{t.status}</Badge></td>
                       <td className="px-3 py-2 text-muted-foreground">{t.created_at ? new Date(t.created_at).toLocaleDateString('de-DE') : '-'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Account Detail Table */}
-      {accounts.length > 0 && (
-        <Card>
-          <CardHeader><CardTitle>Stripe Accounts — Detail</CardTitle></CardHeader>
-          <CardContent>
-            <div className="rounded-md border overflow-x-auto">
-              <table className="w-full text-sm min-w-[500px]">
-                <thead className="border-b bg-muted/50"><tr><th className="px-4 py-3 text-left">Account</th><th className="px-4 py-3 text-left">Modus</th><th className="px-4 py-3 text-right">Gesamt</th><th className="px-4 py-3 text-right">Monat</th><th className="px-4 py-3 text-right">Jahr</th><th className="px-4 py-3 text-right">Transaktionen</th></tr></thead>
-                <tbody className="divide-y">
-                  {accounts.map((acc: any) => (
-                    <tr key={acc.name} className="hover:bg-muted/30">
-                      <td className="px-4 py-3 font-medium">{acc.name}</td>
-                      <td className="px-4 py-3"><Badge variant={acc.mode === 'live' ? 'default' : 'secondary'} className="text-xs">{acc.mode === 'live' ? 'LIVE' : 'TEST'}</Badge></td>
-                      <td className="px-4 py-3 text-right">€ {(acc.totalRevenue || 0).toLocaleString('de-DE', { minimumFractionDigits: 2 })}</td>
-                      <td className="px-4 py-3 text-right">€ {(acc.monthRevenue || 0).toLocaleString('de-DE', { minimumFractionDigits: 2 })}</td>
-                      <td className="px-4 py-3 text-right">€ {(acc.yearRevenue || 0).toLocaleString('de-DE', { minimumFractionDigits: 2 })}</td>
-                      <td className="px-4 py-3 text-right">{acc.totalCharges || 0}</td>
                     </tr>
                   ))}
                 </tbody>
