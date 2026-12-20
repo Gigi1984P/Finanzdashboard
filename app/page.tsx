@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, LineElement, PointElement, ArcElement, Title, Tooltip, Legend, Filler } from 'chart.js';
+import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, LineElement, PointElement, ArcElement, Title, Tooltip, Legend, Filler, BarController } from 'chart.js';
 import { Bar, Line, Doughnut, Pie } from 'react-chartjs-2';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -11,7 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Progress } from '@/components/ui/progress';
 import { TrendingUp, TrendingDown, DollarSign, Receipt, AlertTriangle, Download, X, ShoppingCart, Store, Activity, CalendarDays, Trophy } from 'lucide-react';
 
-ChartJS.register(CategoryScale, LinearScale, BarElement, LineElement, PointElement, ArcElement, Title, Tooltip, Legend, Filler);
+ChartJS.register(BarController, CategoryScale, LinearScale, BarElement, LineElement, PointElement, ArcElement, Title, Tooltip, Legend, Filler);
 
 const chartBase = {
   responsive: true, maintainAspectRatio: false,
@@ -99,6 +99,7 @@ export default function DashboardPage() {
   const [health, setHealth] = useState<HealthStatus | null>(null);
   const [monthDetail, setMonthDetail] = useState<any>(null);
   const [showMonthModal, setShowMonthModal] = useState(false);
+  const [goals, setGoals] = useState<any[]>([]);
 
   const token = typeof window !== 'undefined' ? localStorage.getItem('fd_token') : null;
 
@@ -110,7 +111,7 @@ export default function DashboardPage() {
   const loadAll = async () => {
     if (!token) return;
     const headers = { Authorization: `Bearer ${token}` };
-    const [r1, r2, r3, r4, r5, r6, r7, r8] = await Promise.all([
+    const [r1, r2, r3, r4, r5, r6, r7, r8, r9] = await Promise.all([
       fetch('/api/stripe', { headers }).catch(() => null),
       fetch('/api/profit', { headers }).catch(() => null),
       fetch('/api/alerts', { headers }).catch(() => null),
@@ -119,6 +120,7 @@ export default function DashboardPage() {
       fetch('/api/shopify/shops', { headers }).catch(() => null),
       fetch('/api/transactions?limit=50', { headers }).catch(() => null),
       fetch('/api/health/system', { headers }).catch(() => null),
+      fetch(`/api/goals?year=${new Date().getFullYear()}`, { headers }).catch(() => null),
     ]);
     const d1 = r1 ? await r1.json() : null;
     const d2 = r2 ? await r2.json() : null;
@@ -128,6 +130,7 @@ export default function DashboardPage() {
     const d6 = r6 ? await r6.json() : null;
     const d7 = r7 ? await r7.json() : null;
     const d8 = r8 ? await r8.json() : null;
+    const d9 = r9 ? await r9.json() : null;
     setStripeData(d1);
     setProfit(d2);
     setAlerts(d3?.alerts || []);
@@ -137,6 +140,7 @@ export default function DashboardPage() {
     setShopifyShops(d6?.shops || []);
     setTransactions(d7?.charges || []);
     setHealth(d8);
+    setGoals(d9?.goals || []);
     setLoading(false);
   };
 
@@ -218,6 +222,21 @@ export default function DashboardPage() {
   const sourcePie = { labels: ['Stripe', 'Shopify'], datasets: [{ data: [profit?.revenue || 0, filteredMonthly.reduce((s, d) => s + d.shopify, 0)], backgroundColor: ['rgba(59,130,246,0.8)', 'rgba(168,85,247,0.8)'], borderWidth: 0 }] };
   const categoryColors: Record<string, string> = { hosting: 'rgba(239,68,68,0.8)', software: 'rgba(59,130,246,0.8)', marketing: 'rgba(168,85,247,0.8)', personal: 'rgba(251,191,36,0.8)', steuern: 'rgba(34,197,94,0.8)', sonstiges: 'rgba(161,161,170,0.8)' };
   const categoryChart = { labels: categoryData.map(d => d.category.charAt(0).toUpperCase() + d.category.slice(1)), datasets: [{ data: categoryData.map(d => d.amount), backgroundColor: categoryData.map(d => categoryColors[d.category] || categoryColors.sonstiges), borderWidth: 0 }] };
+
+  const goalVsActual = (() => {
+    const yearlyGoal = goals.find((g: any) => g.type === 'yearly');
+    if (!yearlyGoal) return null;
+    const monthlyTarget = (yearlyGoal.target_amount || 0) / 12;
+    const targetData = filteredMonthly.map(() => monthlyTarget);
+    const actualData = filteredMonthly.map(d => d.stripe + d.shopify);
+    return {
+      labels,
+      datasets: [
+        { label: 'Ziel/Monat', data: targetData, backgroundColor: 'rgba(161,161,170,0.3)', borderRadius: 4 },
+        { label: 'Ist/Monat', data: actualData, backgroundColor: actualData.map((v, i) => v >= targetData[i] ? 'rgba(34,197,94,0.8)' : 'rgba(59,130,246,0.8)'), borderRadius: 4 },
+      ],
+    };
+  })();
 
   const healthColor = (s: string) => s === 'ok' ? 'text-green-500' : s === 'warning' ? 'text-yellow-500' : 'text-red-500';
 
@@ -323,6 +342,19 @@ export default function DashboardPage() {
               </p>
             </CardContent>
           </Card>
+
+          {goalVsActual && (
+            <Card>
+              <CardHeader><CardTitle className="flex items-center gap-2"><Trophy className="h-4 w-4 text-pink-500" />Ziel vs. Ist (kumuliert)</CardTitle></CardHeader>
+              <CardContent className="h-72">
+                <div className="h-full"><Bar data={goalVsActual} options={{
+                  responsive: true, maintainAspectRatio: false,
+                  plugins: { legend: { display: true, labels: { color: '#a1a1aa' } } },
+                  scales: { x: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#a1a1aa' } }, y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#a1a1aa' } } }
+                }} /></div>
+              </CardContent>
+            </Card>
+          )}
 
           <Card><CardHeader><CardTitle>Verbundene Konten</CardTitle></CardHeader><CardContent>
             <div className="flex gap-2 flex-wrap">
