@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { Trash2, RefreshCw, Plus } from 'lucide-react';
+import { Trash2, RefreshCw, Plus, Pencil, Check, X } from 'lucide-react';
 
 interface StripeAccount {
   id: number;
@@ -24,6 +24,12 @@ export default function StripeAdminPage() {
   const [newKey, setNewKey] = useState('');
   const [newMode, setNewMode] = useState<'test' | 'live'>('test');
   const [error, setError] = useState('');
+
+  const [editId, setEditId] = useState<number | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editMode, setEditMode] = useState<'test' | 'live'>('test');
+  const [editActive, setEditActive] = useState(true);
+  const [editKey, setEditKey] = useState('');
 
   const token = typeof window !== 'undefined' ? localStorage.getItem('fd_token') : null;
 
@@ -69,6 +75,31 @@ export default function StripeAdminPage() {
     });
     fetchAccounts();
   };
+
+  const startEdit = (acc: StripeAccount) => {
+    setEditId(acc.id);
+    setEditName(acc.name);
+    setEditMode(acc.mode as 'test' | 'live');
+    setEditActive(acc.active);
+    setEditKey('');
+  };
+
+  const saveEdit = async (id: number) => {
+    if (!token) return;
+    const body: any = { name: editName, mode: editMode, active: editActive };
+    if (editKey.trim()) body.secret_key = editKey;
+    const res = await fetch(`/api/admin/stripe-accounts/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify(body),
+    });
+    if (res.ok) {
+      setEditId(null);
+      fetchAccounts();
+    }
+  };
+
+  const cancelEdit = () => setEditId(null);
 
   const syncAll = async () => {
     if (!token) return;
@@ -151,26 +182,55 @@ export default function StripeAdminPage() {
               <tbody className="divide-y">
                 {accounts.map(acc => (
                   <tr key={acc.id} className="hover:bg-muted/30">
-                    <td className="px-4 py-3">{acc.id}</td>
-                    <td className="px-4 py-3 font-medium">{acc.name}</td>
-                    <td className="px-4 py-3">
-                      <Badge variant={acc.mode === 'live' ? 'default' : 'secondary'} className="text-xs">
-                        {acc.mode === 'live' ? 'LIVE' : 'TEST'}
-                      </Badge>
-                    </td>
-                    <td className="px-4 py-3">
-                      {acc.active ? (
-                        <span className="text-green-500 text-xs">● Aktiv</span>
-                      ) : (
-                        <span className="text-muted-foreground text-xs">● Inaktiv</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">{new Date(acc.created_at).toLocaleDateString('de-DE')}</td>
-                    <td className="px-4 py-3 text-right">
-                      <Button variant="ghost" size="sm" className="text-destructive" onClick={() => deleteAccount(acc.id)}>
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </td>
+                    {editId === acc.id ? (
+                      <>
+                        <td className="px-4 py-2">{acc.id}</td>
+                        <td className="px-4 py-2"><Input size={20} value={editName} onChange={e => setEditName(e.target.value)} className="h-8 text-sm" /></td>
+                        <td className="px-4 py-2">
+                          <select value={editMode} onChange={e => setEditMode(e.target.value as any)} className="h-8 rounded border border-input bg-background px-2 text-sm">
+                            <option value="test">TEST</option>
+                            <option value="live">LIVE</option>
+                          </select>
+                        </td>
+                        <td className="px-4 py-2">
+                          <label className="flex items-center gap-2 text-sm cursor-pointer">
+                            <input type="checkbox" checked={editActive} onChange={e => setEditActive(e.target.checked)} className="rounded border-input" />
+                            {editActive ? 'Aktiv' : 'Inaktiv'}
+                          </label>
+                        </td>
+                        <td className="px-4 py-2"><Input size={30} value={editKey} onChange={e => setEditKey(e.target.value)} placeholder="Neuer Key (optional)" className="h-8 text-sm" /></td>
+                        <td className="px-4 py-2 text-right">
+                          <div className="flex justify-end gap-1">
+                            <Button variant="ghost" size="sm" className="text-green-500" onClick={() => saveEdit(acc.id)}><Check className="h-4 w-4" /></Button>
+                            <Button variant="ghost" size="sm" className="text-destructive" onClick={cancelEdit}><X className="h-4 w-4" /></Button>
+                          </div>
+                        </td>
+                      </>
+                    ) : (
+                      <>
+                        <td className="px-4 py-3">{acc.id}</td>
+                        <td className="px-4 py-3 font-medium">{acc.name}</td>
+                        <td className="px-4 py-3">
+                          <Badge variant={acc.mode === 'live' ? 'default' : 'secondary'} className="text-xs">
+                            {acc.mode === 'live' ? 'LIVE' : 'TEST'}
+                          </Badge>
+                        </td>
+                        <td className="px-4 py-3">
+                          {acc.active ? (
+                            <span className="text-green-500 text-xs">● Aktiv</span>
+                          ) : (
+                            <span className="text-muted-foreground text-xs">● Inaktiv</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-muted-foreground">{new Date(acc.created_at).toLocaleDateString('de-DE')}</td>
+                        <td className="px-4 py-3 text-right">
+                          <div className="flex justify-end gap-1">
+                            <Button variant="ghost" size="sm" onClick={() => startEdit(acc)}><Pencil className="h-4 w-4" /></Button>
+                            <Button variant="ghost" size="sm" className="text-destructive" onClick={() => deleteAccount(acc.id)}><Trash2 className="h-4 w-4" /></Button>
+                          </div>
+                        </td>
+                      </>
+                    )}
                   </tr>
                 ))}
               </tbody>
