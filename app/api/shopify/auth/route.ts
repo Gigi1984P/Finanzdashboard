@@ -3,7 +3,7 @@ import crypto from 'crypto';
 import { verifyToken } from '@/lib/auth';
 import { pool } from '@/lib/db';
 
-const SHOPIFY_CLIENT_ID = process.env.SHOPIFY_CLIENT_ID || '09b80c5606f2f65246cc73a980342f63';
+const SHOPIFY_CLIENT_ID = process.env.SHOPIFY_CLIENT_ID || '53da8d38bd1eb30b3b4789d2401f0176';
 const SHOPIFY_CLIENT_SECRET = process.env.SHOPIFY_CLIENT_SECRET || '';
 const REDIRECT_URI = process.env.SHOPIFY_REDIRECT_URI || 'https://finanzdashboard-roan.vercel.app/api/shopify/callback';
 
