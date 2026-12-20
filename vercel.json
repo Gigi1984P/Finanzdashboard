@@ -1,4 +1,9 @@
 {
   "framework": "nextjs",
-  "buildCommand": "next build"
+  "crons": [
+    {
+      "path": "/api/sync",
+      "schedule": "0 3 * * *"
+    }
+  ]
 }
