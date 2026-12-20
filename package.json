@@ -4,10 +4,10 @@
   "description": "Persönliches Finanzdashboard für Trading-Daten und Portfolio-Übersicht.",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "dev": "tsx watch src/server.ts",
-    "build": "echo 'No build needed'",
-    "start": "node dist/server.js"
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint"
   },
   "repository": {
     "type": "git",
@@ -32,7 +32,10 @@
     "jsonwebtoken": "^9.0.3",
     "jsuites": "^6.7.0",
     "lemonadejs": "^5.3.6",
+    "next": "^16.5.3",
     "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "tabularjs": "^2.3.0"
   },
   "devDependencies": {
@@ -41,6 +44,7 @@
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
+    "@types/react": "19.3.4",
     "@vercel/node": "^42.0.1",
     "tsx": "^4.23.16",
     "typescript": "^7.1.2"

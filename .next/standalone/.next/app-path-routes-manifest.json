@@ -1,0 +1,14 @@
+{
+  "/_global-error/page": "/_global-error",
+  "/_not-found/page": "/_not-found",
+  "/api/auth/login/route": "/api/auth/login",
+  "/api/auth/me/route": "/api/auth/me",
+  "/api/auth/register/route": "/api/auth/register",
+  "/api/dashboard/route": "/api/dashboard",
+  "/api/health/route": "/api/health",
+  "/api/upload/route": "/api/upload",
+  "/calendar/page": "/calendar",
+  "/login/page": "/login",
+  "/page": "/",
+  "/transactions/page": "/transactions"
+}
