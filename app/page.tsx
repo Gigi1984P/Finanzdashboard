@@ -168,7 +168,7 @@ export default function DashboardPage() {
 
   // Neue Chart-Daten
   const labels = monthlyData.map(d => d.month.slice(5)); // MM
-  
+
   const stackedRevenue = {
     labels,
     datasets: [
@@ -205,7 +205,7 @@ export default function DashboardPage() {
     }],
   };
 
-  const categoryColors = {
+  const categoryColors: Record<string, string> = {
     hosting: 'rgba(239,68,68,0.8)', software: 'rgba(59,130,246,0.8)',
     marketing: 'rgba(168,85,247,0.8)', personal: 'rgba(251,191,36,0.8)',
     steuern: 'rgba(34,197,94,0.8)', sonstiges: 'rgba(161,161,170,0.8)',
@@ -215,7 +215,7 @@ export default function DashboardPage() {
     labels: categoryData.map(d => d.category.charAt(0).toUpperCase() + d.category.slice(1)),
     datasets: [{
       data: categoryData.map(d => d.amount),
-      backgroundColor: categoryData.map(d => categoryColors[d.category as keyof typeof categoryColors] || categoryColors.sonstiges),
+      backgroundColor: categoryData.map(d => categoryColors[d.category] || categoryColors.sonstiges),
       borderWidth: 0,
     }],
   };
