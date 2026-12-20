@@ -168,6 +168,17 @@ export default function DashboardPage() {
           )}
           <Card><CardHeader><CardTitle className="flex items-center gap-2"><TrendingUp className="h-4 w-4" />Profit-Trend (12 Monate)</CardTitle></CardHeader><CardContent className="h-72"><Line data={profitLine} options={lineOpts} /></CardContent></Card>
 
+          <Card><CardHeader><CardTitle>Verbundene Konten</CardTitle></CardHeader><CardContent>
+            <div className="flex gap-2 flex-wrap">
+              {accounts.length === 0 && <span className="text-muted-foreground text-sm">Keine Stripe-Konten verbunden</span>}
+              {accounts.map((acc: any) => (
+                <Badge key={acc.name} variant={acc.mode === 'live' ? 'default' : 'secondary'} className="text-sm">
+                  {acc.name} ({acc.mode === 'live' ? 'LIVE' : 'TEST'})
+                </Badge>
+              ))}
+            </div>
+          </CardContent></Card>
+
           {shopifyShops.length > 0 && (
             <Card><CardHeader><CardTitle className="flex items-center gap-2"><Store className="h-4 w-4" />Verbundene Shops</CardTitle></CardHeader><CardContent>
               <div className="flex gap-2 flex-wrap">{shopifyShops.map(s => <Badge key={s.shop_domain} variant="secondary">{s.shop_name || s.shop_domain}</Badge>)}</div>
