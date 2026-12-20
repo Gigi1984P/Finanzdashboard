@@ -1,18 +1,15 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import {
-  Chart as ChartJS, CategoryScale, LinearScale, BarElement, LineElement, PointElement, ArcElement, Title, Tooltip, Legend, Filler,
-} from 'chart.js';
+import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, LineElement, PointElement, ArcElement, Title, Tooltip, Legend, Filler } from 'chart.js';
 import { Bar, Line, Doughnut, Pie } from 'react-chartjs-2';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  TrendingUp, TrendingDown, DollarSign, Receipt, AlertTriangle, Download, X, ShoppingCart, Store, Activity, CalendarDays
-} from 'lucide-react';
+import { Progress } from '@/components/ui/progress';
+import { TrendingUp, TrendingDown, DollarSign, Receipt, AlertTriangle, Download, X, ShoppingCart, Store, Activity, CalendarDays, Trophy } from 'lucide-react';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, LineElement, PointElement, ArcElement, Title, Tooltip, Legend, Filler);
 
@@ -46,6 +43,44 @@ const periodOptions = [
   { label: 'Dieses Jahr', value: 'ytd' },
   { label: 'Letztes Jahr', value: 'ly' },
 ];
+
+function YearlyGoal() {
+  const [goal, setGoal] = useState<any>(null);
+  const token = typeof window !== 'undefined' ? localStorage.getItem('fd_token') : null;
+  useEffect(() => {
+    if (!token) return;
+    fetch(`/api/goals?year=${new Date().getFullYear()}`, { headers: { Authorization: `Bearer ${token}` } })
+      .then(r => r.json())
+      .then(d => {
+        const y = (d.goals || []).find((g: any) => g.type === 'yearly');
+        if (y) setGoal(y);
+      });
+  }, [token]);
+  if (!goal) return null;
+  const pct = Math.min(100, Math.round((goal.current_amount || 0) / (goal.target_amount || 1) * 100));
+  return (
+    <Card className="border-l-4 border-l-pink-500">
+      <CardHeader className="pb-2">
+        <CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+          <Trophy className="h-4 w-4 text-pink-500" />Jahresziel {goal.year}
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-2">
+        <div className="flex items-end justify-between">
+          <span className="text-2xl font-bold">€ {(goal.current_amount || 0).toLocaleString('de-DE', {minimumFractionDigits:2})}</span>
+          <span className="text-sm text-muted-foreground">von € {(goal.target_amount || 0).toLocaleString('de-DE', {minimumFractionDigits:2})}</span>
+        </div>
+        <Progress value={pct} className="h-2" />
+        <div className="flex items-center justify-between">
+          <Badge variant={pct >= 100 ? 'default' : 'outline'} className="text-xs">{pct}% erreicht</Badge>
+          <span className={`text-xs ${pct >= 100 ? 'text-green-500' : 'text-muted-foreground'}`}>
+            {pct >= 100 ? 'Ziel erreicht!' : `noch € ${((goal.target_amount || 0) - (goal.current_amount || 0)).toLocaleString('de-DE', {minimumFractionDigits:2})}`}
+          </span>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
 
 export default function DashboardPage() {
   const [activeTab, setActiveTab] = useState('overview');
@@ -138,12 +173,10 @@ export default function DashboardPage() {
 
   if (loading) return <div className="text-muted-foreground">Laden...</div>;
 
-  // Filter monthlyData by selected period
   const filteredMonthly = (() => {
     const now = new Date();
     const currentYear = now.getFullYear();
     const currentMonth = now.getMonth() + 1;
-
     switch (period) {
       case '30d': {
         const cutoff = new Date();
@@ -157,10 +190,8 @@ export default function DashboardPage() {
           return y === currentYear && m >= qStartMonth;
         });
       }
-      case 'ly': {
+      case 'ly':
         return monthlyData.filter(d => d.month.startsWith(String(currentYear - 1)));
-      }
-      case 'ytd':
       default:
         return monthlyData;
     }
@@ -192,7 +223,6 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-4">
-      {/* Header */}
       <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
         <div>
           <h1 className="text-2xl font-bold">Finanzdashboard</h1>
@@ -214,27 +244,15 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* Zeitraum-Selektor */}
       <div className="flex items-center gap-2">
         <CalendarDays className="h-4 w-4 text-muted-foreground" />
         <div className="flex gap-1">
           {periodOptions.map(p => (
-            <button
-              key={p.value}
-              onClick={() => setPeriod(p.value)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
-                period === p.value
-                  ? 'bg-primary text-primary-foreground'
-                  : 'bg-muted text-muted-foreground hover:bg-accent hover:text-accent-foreground'
-              }`}
-            >
-              {p.label}
-            </button>
+            <button key={p.value} onClick={() => setPeriod(p.value)} className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${period === p.value ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-accent hover:text-accent-foreground'}`}>{p.label}</button>
           ))}
         </div>
       </div>
 
-      {/* Month Detail Modal */}
       {showMonthModal && monthDetail && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
           <Card className="w-full max-w-lg mx-4">
@@ -249,29 +267,21 @@ export default function DashboardPage() {
                 <div className="space-y-1">
                   <p className="text-sm text-muted-foreground">Einnahmen</p>
                   <p className="text-xl font-bold">€ {monthDetail.revenue.toLocaleString('de-DE', { minimumFractionDigits: 2 })}</p>
-                  <p className={`text-xs ${Number(monthDetail.changes.revenue) >= 0 ? 'text-green-500' : 'text-red-500'}`}>
-                    {Number(monthDetail.changes.revenue) >= 0 ? '+' : ''}{monthDetail.changes.revenue}% ggü. Vormonat
-                  </p>
+                  <p className={`text-xs ${Number(monthDetail.changes.revenue) >= 0 ? 'text-green-500' : 'text-red-500'}`}>{Number(monthDetail.changes.revenue) >= 0 ? '+' : ''}{monthDetail.changes.revenue}% ggü. Vormonat</p>
                 </div>
                 <div className="space-y-1">
                   <p className="text-sm text-muted-foreground">Ausgaben</p>
                   <p className="text-xl font-bold">€ {monthDetail.expenses.toLocaleString('de-DE', { minimumFractionDigits: 2 })}</p>
-                  <p className={`text-xs ${Number(monthDetail.changes.expenses) >= 0 ? 'text-red-500' : 'text-green-500'}`}>
-                    {Number(monthDetail.changes.expenses) >= 0 ? '+' : ''}{monthDetail.changes.expenses}% ggü. Vormonat
-                  </p>
+                  <p className={`text-xs ${Number(monthDetail.changes.expenses) >= 0 ? 'text-red-500' : 'text-green-500'}`}>{Number(monthDetail.changes.expenses) >= 0 ? '+' : ''}{monthDetail.changes.expenses}% ggü. Vormonat</p>
                 </div>
                 <div className="space-y-1">
                   <p className="text-sm text-muted-foreground">Profit</p>
-                  <p className={`text-xl font-bold ${monthDetail.profit >= 0 ? 'text-green-500' : 'text-red-500'}`}>
-                    € {monthDetail.profit.toLocaleString('de-DE', { minimumFractionDigits: 2 })}
-                  </p>
+                  <p className={`text-xl font-bold ${monthDetail.profit >= 0 ? 'text-green-500' : 'text-red-500'}`}>€ {monthDetail.profit.toLocaleString('de-DE', { minimumFractionDigits: 2 })}</p>
                   <p className="text-xs text-muted-foreground">Vormonat: € {monthDetail.prev.profit.toLocaleString('de-DE', { minimumFractionDigits: 2 })}</p>
                 </div>
                 <div className="space-y-1">
                   <p className="text-sm text-muted-foreground">Profit-Delta</p>
-                  <p className={`text-xl font-bold ${Number(monthDetail.changes.profit) >= 0 ? 'text-green-500' : 'text-red-500'}`}>
-                    € {monthDetail.changes.profit}
-                  </p>
+                  <p className={`text-xl font-bold ${Number(monthDetail.changes.profit) >= 0 ? 'text-green-500' : 'text-red-500'}`}>€ {monthDetail.changes.profit}</p>
                 </div>
               </div>
             </CardContent>
@@ -279,7 +289,6 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* Tabs */}
       <div className="flex gap-1 border-b border-border pb-px overflow-x-auto">
         {tabs.map(t => {
           const Icon = t.icon;
@@ -291,29 +300,25 @@ export default function DashboardPage() {
         })}
       </div>
 
-      {/* ÜBERSICHT */}
       {activeTab === 'overview' && (
         <div className="space-y-4">
           {profit && (
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
               <Card className="border-l-4 border-l-blue-500"><CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground"><DollarSign className="h-4 w-4 text-blue-500" />Einnahmen</CardTitle></CardHeader><CardContent><div className="text-2xl font-bold">€ {profit.revenue.toLocaleString('de-DE', { minimumFractionDigits: 2 })}</div></CardContent></Card>
               <Card className="border-l-4 border-l-red-500"><CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground"><TrendingDown className="h-4 w-4 text-red-500" />Ausgaben</CardTitle></CardHeader><CardContent><div className="text-2xl font-bold">€ {profit.expenses.toLocaleString('de-DE', { minimumFractionDigits: 2 })}</div></CardContent></Card>
               <Card className="border-l-4 border-l-green-500"><CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground"><TrendingUp className="h-4 w-4 text-green-500" />Profit</CardTitle></CardHeader><CardContent><div className="text-2xl font-bold">€ {profit.profit.toLocaleString('de-DE', { minimumFractionDigits: 2 })}</div></CardContent></Card>
               <Card className="border-l-4 border-l-purple-500"><CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground"><DollarSign className="h-4 w-4 text-purple-500" />MRR</CardTitle></CardHeader><CardContent><div className="text-2xl font-bold">€ {profit.mrr.toLocaleString('de-DE', { minimumFractionDigits: 2 })}</div></CardContent></Card>
               <Card className="border-l-4 border-l-yellow-500"><CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground"><Receipt className="h-4 w-4 text-yellow-500" />Transaktionen</CardTitle></CardHeader><CardContent><div className="text-2xl font-bold">{profit.counts.revenue}</div></CardContent></Card>
+              <YearlyGoal />
             </div>
           )}
           <Card>
             <CardHeader><CardTitle className="flex items-center gap-2"><TrendingUp className="h-4 w-4" />Profit-Trend mit Vorjahr</CardTitle></CardHeader>
             <CardContent className="h-72">
-              <div className="h-full">
-                <Line data={profitLine} options={lineOpts} />
-              </div>
+              <div className="h-full"><Line data={profitLine} options={lineOpts} /></div>
               <p className="text-xs text-muted-foreground mt-2 text-center">
-                {filteredMonthly.map((d) => (
-                  <button key={d.month} onClick={() => openMonthDetail(d.month)} className="inline-block mx-1 px-2 py-0.5 rounded bg-muted hover:bg-primary/20 text-xs transition-colors">
-                    {d.month.slice(5)}
-                  </button>
+                {filteredMonthly.map(d => (
+                  <button key={d.month} onClick={() => openMonthDetail(d.month)} className="inline-block mx-1 px-2 py-0.5 rounded bg-muted hover:bg-primary/20 text-xs transition-colors">{d.month.slice(5)}</button>
                 ))}
               </p>
             </CardContent>
@@ -322,11 +327,7 @@ export default function DashboardPage() {
           <Card><CardHeader><CardTitle>Verbundene Konten</CardTitle></CardHeader><CardContent>
             <div className="flex gap-2 flex-wrap">
               {accounts.length === 0 && <span className="text-muted-foreground text-sm">Keine Stripe-Konten verbunden</span>}
-              {accounts.map((acc: any) => (
-                <Badge key={acc.name} variant={acc.mode === 'live' ? 'default' : 'secondary'} className="text-sm">
-                  {acc.name} ({acc.mode === 'live' ? 'LIVE' : 'TEST'})
-                </Badge>
-              ))}
+              {accounts.map((acc: any) => <Badge key={acc.name} variant={acc.mode === 'live' ? 'default' : 'secondary'} className="text-sm">{acc.name} ({acc.mode === 'live' ? 'LIVE' : 'TEST'})</Badge>)}
             </div>
           </CardContent></Card>
 
@@ -338,7 +339,6 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* EINNAHMEN */}
       {activeTab === 'revenue' && (
         <div className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2">
@@ -361,7 +361,6 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* AUSGABEN */}
       {activeTab === 'expenses' && (
         <div className="space-y-4">
           <div className="flex justify-between items-center">
@@ -389,7 +388,6 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* TRANSAKTIONEN */}
       {activeTab === 'transactions' && (
         <Card>
           <CardHeader><CardTitle>Letzte Transaktionen</CardTitle></CardHeader>
@@ -415,7 +413,6 @@ export default function DashboardPage() {
         </Card>
       )}
 
-      {/* ALERTS */}
       {activeTab === 'alerts' && (
         <Card>
           <CardHeader><CardTitle className="flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-yellow-500" />Alerts ({activeAlerts.length})</CardTitle></CardHeader>

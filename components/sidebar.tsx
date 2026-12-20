@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { LayoutDashboard, Users, Calendar, LogOut, CreditCard, DollarSign, Receipt, Target, Banknote, Menu, X } from 'lucide-react';
+import { LayoutDashboard, Users, Calendar, LogOut, CreditCard, DollarSign, Receipt, Target, Banknote, Trophy, Menu, X } from 'lucide-react';
 
 const navItems = [
   { href: '/', label: 'Dashboard', icon: LayoutDashboard },
@@ -12,6 +12,7 @@ const navItems = [
   { href: '/expenses', label: 'Ausgaben', icon: DollarSign },
   { href: '/revolut', label: 'Revolut', icon: Banknote },
   { href: '/budget', label: 'Budget', icon: Target },
+  { href: '/goals', label: 'Ziele', icon: Trophy },
   { href: '/calendar', label: 'Kalender', icon: Calendar },
   { href: '/admin', label: 'Benutzerverwaltung', icon: Users, admin: true },
   { href: '/admin/integrations', label: 'Integrationen', icon: CreditCard, admin: true },
