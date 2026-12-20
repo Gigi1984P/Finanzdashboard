@@ -10,7 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { TrendingUp, TrendingDown, DollarSign, Receipt, AlertTriangle, Download, Plus, X, ShoppingCart, Store } from 'lucide-react';
+import { TrendingUp, TrendingDown, DollarSign, Receipt, AlertTriangle, Download, Plus, X, ShoppingCart, Store, Activity } from 'lucide-react';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, LineElement, PointElement, ArcElement, Title, Tooltip, Legend, Filler);
 
@@ -20,7 +20,7 @@ const chartBase = {
   scales: { x: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#a1a1aa' } }, y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#a1a1aa' } } },
 };
 
-const lineOpts = { ...chartBase, plugins: { legend: { display: false }, tooltip: { mode: 'index' as const, intersect: false } }, elements: { line: { tension: 0.4 } } };
+const lineOpts = { ...chartBase, plugins: { legend: { display: true, labels: { color: '#a1a1aa' } }, tooltip: { mode: 'index' as const, intersect: false } }, elements: { line: { tension: 0.4 } } };
 const doughnutOpts = { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' as const, labels: { color: '#a1a1aa', boxWidth: 12, padding: 8 } } }, cutout: '65%' };
 const pieOpts = { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' as const, labels: { color: '#a1a1aa', boxWidth: 12, padding: 8 } } } };
 const stackedOpts = { ...chartBase, plugins: { legend: { position: 'bottom' as const, labels: { color: '#a1a1aa' } } }, scales: { x: { stacked: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#a1a1aa' } }, y: { stacked: true, grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#a1a1aa' } } } };
@@ -28,6 +28,7 @@ const stackedOpts = { ...chartBase, plugins: { legend: { position: 'bottom' as c
 interface ProfitData { revenue: number; expenses: number; profit: number; margin: number; mrr: number; growth: number; counts: { revenue: number; expenses: number }; }
 interface AlertItem { id: number; type: string; message: string; threshold: number; active: boolean; }
 interface MonthlyData { month: string; stripe: number; shopify: number; expenses: number; profit: number; }
+interface HealthStatus { db: string; stripe: string; shopify: string; }
 
 const tabs = [
   { id: 'overview', label: 'Übersicht', icon: TrendingUp },
@@ -43,12 +44,16 @@ export default function DashboardPage() {
   const [profit, setProfit] = useState<ProfitData | null>(null);
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
   const [monthlyData, setMonthlyData] = useState<MonthlyData[]>([]);
+  const [prevMonthlyData, setPrevMonthlyData] = useState<MonthlyData[]>([]);
   const [categoryData, setCategoryData] = useState<any[]>([]);
   const [shopifyShops, setShopifyShops] = useState<any[]>([]);
   const [transactions, setTransactions] = useState<any[]>([]);
   const [showAddExpense, setShowAddExpense] = useState(false);
   const [expenseForm, setExpenseForm] = useState({ description: '', amount: '', category: 'sonstiges', account_name: 'allgemein' });
   const [loading, setLoading] = useState(true);
+  const [health, setHealth] = useState<HealthStatus | null>(null);
+  const [monthDetail, setMonthDetail] = useState<any>(null);
+  const [showMonthModal, setShowMonthModal] = useState(false);
 
   const token = typeof window !== 'undefined' ? localStorage.getItem('fd_token') : null;
 
@@ -59,7 +64,7 @@ export default function DashboardPage() {
 
   const loadAll = async () => {
     if (!token) return;
-    const [r1, r2, r3, r4, r5, r6, r7] = await Promise.all([
+    const [r1, r2, r3, r4, r5, r6, r7, r8] = await Promise.all([
       fetch('/api/stripe', { headers: { Authorization: `Bearer ${token}` } }).catch(() => null),
       fetch('/api/profit', { headers: { Authorization: `Bearer ${token}` } }).catch(() => null),
       fetch('/api/alerts', { headers: { Authorization: `Bearer ${token}` } }).catch(() => null),
@@ -67,6 +72,7 @@ export default function DashboardPage() {
       fetch('/api/expenses/category', { headers: { Authorization: `Bearer ${token}` } }).catch(() => null),
       fetch('/api/shopify/shops', { headers: { Authorization: `Bearer ${token}` } }).catch(() => null),
       fetch('/api/transactions?limit=50', { headers: { Authorization: `Bearer ${token}` } }).catch(() => null),
+      fetch('/api/health/system', { headers: { Authorization: `Bearer ${token}` } }).catch(() => null),
     ]);
     const d1 = r1 ? await r1.json() : null;
     const d2 = r2 ? await r2.json() : null;
@@ -75,14 +81,25 @@ export default function DashboardPage() {
     const d5 = r5 ? await r5.json() : null;
     const d6 = r6 ? await r6.json() : null;
     const d7 = r7 ? await r7.json() : null;
+    const d8 = r8 ? await r8.json() : null;
     setStripeData(d1);
     setProfit(d2);
     setAlerts(d3?.alerts || []);
     setMonthlyData(d4?.data || []);
+    setPrevMonthlyData(d4?.prevData || []);
     setCategoryData(d5?.data || []);
     setShopifyShops(d6?.shops || []);
     setTransactions(d7?.charges || []);
+    setHealth(d8);
     setLoading(false);
+  };
+
+  const openMonthDetail = async (month: string) => {
+    if (!token) return;
+    const res = await fetch(`/api/profit/month-detail?month=${month}`, { headers: { Authorization: `Bearer ${token}` } });
+    const data = await res.json();
+    setMonthDetail(data);
+    setShowMonthModal(true);
   };
 
   const addExpense = async (e: React.FormEvent) => {
@@ -114,17 +131,25 @@ export default function DashboardPage() {
   const activeAlerts = alerts.filter(a => a.active);
   const labels = monthlyData.map(d => d.month.slice(5));
 
-  // Chart data
+  const profitColors = monthlyData.map(d => d.profit >= 0 ? 'rgba(34,197,94,1)' : 'rgba(239,68,68,1)');
+  const profitLine = {
+    labels,
+    datasets: [
+      { label: 'Aktuelles Jahr', data: monthlyData.map(d => d.profit), borderColor: 'rgba(34,197,94,0.8)', backgroundColor: 'rgba(34,197,94,0.1)', fill: true, pointRadius: 5, pointBackgroundColor: profitColors },
+      { label: 'Vorjahr', data: prevMonthlyData.map(d => d.profit), borderColor: 'rgba(161,161,170,0.5)', borderDash: [5,5], pointRadius: 3, fill: false },
+    ],
+  };
+
   const stackedRevenue = { labels, datasets: [
     { label: 'Stripe', data: monthlyData.map(d => d.stripe), backgroundColor: 'rgba(59,130,246,0.8)', borderRadius: 4 },
     { label: 'Shopify', data: monthlyData.map(d => d.shopify), backgroundColor: 'rgba(168,85,247,0.8)', borderRadius: 4 },
   ]};
   const expenseBar = { labels, datasets: [{ label: 'Ausgaben', data: monthlyData.map(d => d.expenses), backgroundColor: 'rgba(239,68,68,0.8)', borderRadius: 4 }] };
-  const profitColors = monthlyData.map(d => d.profit >= 0 ? 'rgba(34,197,94,1)' : 'rgba(239,68,68,1)');
-  const profitLine = { labels, datasets: [{ label: 'Profit', data: monthlyData.map(d => d.profit), borderColor: 'rgba(34,197,94,0.8)', backgroundColor: 'rgba(34,197,94,0.1)', fill: true, pointRadius: 5, pointBackgroundColor: profitColors }] };
   const sourcePie = { labels: ['Stripe', 'Shopify'], datasets: [{ data: [profit?.revenue || 0, monthlyData.reduce((s, d) => s + d.shopify, 0)], backgroundColor: ['rgba(59,130,246,0.8)', 'rgba(168,85,247,0.8)'], borderWidth: 0 }] };
   const categoryColors: Record<string, string> = { hosting: 'rgba(239,68,68,0.8)', software: 'rgba(59,130,246,0.8)', marketing: 'rgba(168,85,247,0.8)', personal: 'rgba(251,191,36,0.8)', steuern: 'rgba(34,197,94,0.8)', sonstiges: 'rgba(161,161,170,0.8)' };
   const categoryChart = { labels: categoryData.map(d => d.category.charAt(0).toUpperCase() + d.category.slice(1)), datasets: [{ data: categoryData.map(d => d.amount), backgroundColor: categoryData.map(d => categoryColors[d.category] || categoryColors.sonstiges), borderWidth: 0 }] };
+
+  const healthColor = (s: string) => s === 'ok' ? 'text-green-500' : s === 'warning' ? 'text-yellow-500' : 'text-red-500';
 
   return (
     <div className="space-y-4">
@@ -136,11 +161,64 @@ export default function DashboardPage() {
             Marge: <span className={profit.margin >= 0 ? 'text-green-500' : 'text-red-500'}>{profit.margin}%</span> · MRR: €{profit.mrr.toLocaleString('de-DE', { minimumFractionDigits: 2 })} · Wachstum: {profit.growth >= 0 ? '+' : ''}{profit.growth}%
           </p>}
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={exportCSV} className="gap-1"><Download className="h-3 w-3" /> CSV</Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {health && (
+            <div className="flex items-center gap-2 text-xs">
+              <Activity className="h-3 w-3 text-muted-foreground" />
+              <span className={healthColor(health.db)}>DB</span>
+              <span className={healthColor(health.stripe)}>Stripe</span>
+              <span className={healthColor(health.shopify)}>Shopify</span>
+            </div>
+          )}
+          <Button variant="outline" size="sm" onClick={exportCSV} className="gap-1"><Download className="h-3 w-3" />CSV</Button>
           {activeAlerts.length > 0 && <Badge variant="destructive">{activeAlerts.length} Alerts</Badge>}
         </div>
       </div>
+
+      {/* Month Detail Modal */}
+      {showMonthModal && monthDetail && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
+          <Card className="w-full max-w-lg mx-4">
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <CardTitle>{monthDetail.month} — Monatsdetails</CardTitle>
+                <Button variant="ghost" size="sm" onClick={() => setShowMonthModal(false)}><X className="h-4 w-4" /></Button>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <p className="text-sm text-muted-foreground">Einnahmen</p>
+                  <p className="text-xl font-bold">€ {monthDetail.revenue.toLocaleString('de-DE', { minimumFractionDigits: 2 })}</p>
+                  <p className={`text-xs ${Number(monthDetail.changes.revenue) >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+                    {Number(monthDetail.changes.revenue) >= 0 ? '+' : ''}{monthDetail.changes.revenue}% ggü. Vormonat
+                  </p>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-sm text-muted-foreground">Ausgaben</p>
+                  <p className="text-xl font-bold">€ {monthDetail.expenses.toLocaleString('de-DE', { minimumFractionDigits: 2 })}</p>
+                  <p className={`text-xs ${Number(monthDetail.changes.expenses) >= 0 ? 'text-red-500' : 'text-green-500'}`}>
+                    {Number(monthDetail.changes.expenses) >= 0 ? '+' : ''}{monthDetail.changes.expenses}% ggü. Vormonat
+                  </p>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-sm text-muted-foreground">Profit</p>
+                  <p className={`text-xl font-bold ${monthDetail.profit >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+                    € {monthDetail.profit.toLocaleString('de-DE', { minimumFractionDigits: 2 })}
+                  </p>
+                  <p className="text-xs text-muted-foreground">Vormonat: € {monthDetail.prev.profit.toLocaleString('de-DE', { minimumFractionDigits: 2 })}</p>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-sm text-muted-foreground">Profit-Delta</p>
+                  <p className={`text-xl font-bold ${Number(monthDetail.changes.profit) >= 0 ? 'text-green-500' : 'text-red-500'}`}>
+                    € {monthDetail.changes.profit}
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      )}
 
       {/* Tabs */}
       <div className="flex gap-1 border-b border-border pb-px overflow-x-auto">
@@ -166,7 +244,21 @@ export default function DashboardPage() {
               <Card className="border-l-4 border-l-yellow-500"><CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-sm font-medium text-muted-foreground"><Receipt className="h-4 w-4 text-yellow-500" />Transaktionen</CardTitle></CardHeader><CardContent><div className="text-2xl font-bold">{profit.counts.revenue}</div></CardContent></Card>
             </div>
           )}
-          <Card><CardHeader><CardTitle className="flex items-center gap-2"><TrendingUp className="h-4 w-4" />Profit-Trend (12 Monate)</CardTitle></CardHeader><CardContent className="h-72"><Line data={profitLine} options={lineOpts} /></CardContent></Card>
+          <Card>
+            <CardHeader><CardTitle className="flex items-center gap-2"><TrendingUp className="h-4 w-4" />Profit-Trend mit Vorjahr</CardTitle></CardHeader>
+            <CardContent className="h-72">
+              <div className="h-full">
+                <Line data={profitLine} options={lineOpts} />
+              </div>
+              <p className="text-xs text-muted-foreground mt-2 text-center">
+                {monthlyData.map((d, i) => (
+                  <button key={d.month} onClick={() => openMonthDetail(d.month)} className="inline-block mx-1 px-2 py-0.5 rounded bg-muted hover:bg-primary/20 text-xs transition-colors">
+                    {d.month.slice(5)}
+                  </button>
+                ))}
+              </p>
+            </CardContent>
+          </Card>
 
           <Card><CardHeader><CardTitle>Verbundene Konten</CardTitle></CardHeader><CardContent>
             <div className="flex gap-2 flex-wrap">
