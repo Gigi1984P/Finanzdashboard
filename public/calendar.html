@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Finanzdashboard – Kalender</title>
+  <link rel="stylesheet" href="https://jsuites.net/v5/jsuites.css">
+  <link rel="stylesheet" href="https://jsuites.net/v5/jsuites.layout.css">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="app-header">
+    <h1>Finanzdashboard</h1>
+    <nav>
+      <a href="/">Dashboard</a>
+      <a href="/transactions.html">Transaktionen</a>
+      <a href="/calendar.html" class="active">Kalender</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="calendar-view">
+      <div id="calendar-inline"></div>
+      <div id="event-list"></div>
+    </div>
+  </main>
+
+  <script src="https://jsuites.net/v5/jsuites.js"></script>
+  <script>
+    const calendar = jSuites.calendar(document.getElementById('calendar-inline'), {
+      format: 'YYYY-MM-DD',
+      onchange: function(el, val) {
+        console.log('Ausgewählt:', val);
+      }
+    });
+
+    // Lade Events aus API
+    fetch('/api/dashboard')
+      .then(r => r.json())
+      .then(data => {
+        const list = document.getElementById('event-list');
+        list.innerHTML = '<h3>Portfolio-Einträge</h3>' +
+          data.portfolios.map(p => `<div class="event-item"><b>${p.name}</b> – ${p.symbol}</div>`).join('');
+      });
+  </script>
+</body>
+</html>
