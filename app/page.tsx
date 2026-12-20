@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, LineElement, PointElement, ArcElement, Title, Tooltip, Legend, Filler, BarController } from 'chart.js';
+import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, LineElement, PointElement, ArcElement, Title, Tooltip, Legend, Filler } from 'chart.js';
 import { Bar, Line, Doughnut, Pie } from 'react-chartjs-2';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -11,7 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Progress } from '@/components/ui/progress';
 import { TrendingUp, TrendingDown, DollarSign, Receipt, AlertTriangle, Download, X, ShoppingCart, Store, Activity, CalendarDays, Trophy } from 'lucide-react';
 
-ChartJS.register(BarController, CategoryScale, LinearScale, BarElement, LineElement, PointElement, ArcElement, Title, Tooltip, Legend, Filler);
+ChartJS.register(CategoryScale, LinearScale, BarElement, LineElement, PointElement, ArcElement, Title, Tooltip, Legend, Filler);
 
 const chartBase = {
   responsive: true, maintainAspectRatio: false,
@@ -42,6 +42,13 @@ const periodOptions = [
   { label: 'Dieses Quartal', value: 'qtd' },
   { label: 'Dieses Jahr', value: 'ytd' },
   { label: 'Letztes Jahr', value: 'ly' },
+];
+
+const goalPeriodOptions = [
+  { label: '1 Monat', value: 1 },
+  { label: '3 Monate', value: 3 },
+  { label: '6 Monate', value: 6 },
+  { label: '12 Monate', value: 12 },
 ];
 
 function YearlyGoal() {
@@ -85,6 +92,7 @@ function YearlyGoal() {
 export default function DashboardPage() {
   const [activeTab, setActiveTab] = useState('overview');
   const [period, setPeriod] = useState('ytd');
+  const [goalPeriod, setGoalPeriod] = useState(12);
   const [stripeData, setStripeData] = useState<any>(null);
   const [profit, setProfit] = useState<ProfitData | null>(null);
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
@@ -223,17 +231,21 @@ export default function DashboardPage() {
   const categoryColors: Record<string, string> = { hosting: 'rgba(239,68,68,0.8)', software: 'rgba(59,130,246,0.8)', marketing: 'rgba(168,85,247,0.8)', personal: 'rgba(251,191,36,0.8)', steuern: 'rgba(34,197,94,0.8)', sonstiges: 'rgba(161,161,170,0.8)' };
   const categoryChart = { labels: categoryData.map(d => d.category.charAt(0).toUpperCase() + d.category.slice(1)), datasets: [{ data: categoryData.map(d => d.amount), backgroundColor: categoryData.map(d => categoryColors[d.category] || categoryColors.sonstiges), borderWidth: 0 }] };
 
-  const goalVsActual = (() => {
+  // Umsatz-Ziel Liniendiagramm
+  const goalLineChart = (() => {
     const yearlyGoal = goals.find((g: any) => g.type === 'yearly');
     if (!yearlyGoal) return null;
+    const slice = monthlyData.slice(-goalPeriod);
     const monthlyTarget = (yearlyGoal.target_amount || 0) / 12;
-    const targetData = filteredMonthly.map(() => monthlyTarget);
-    const actualData = filteredMonthly.map(d => d.stripe + d.shopify);
+    let cumIst = 0;
+    let cumTarget = 0;
+    const istData = slice.map((d: any) => { cumIst += d.stripe + d.shopify; return cumIst; });
+    const targetData = slice.map(() => { cumTarget += monthlyTarget; return cumTarget; });
     return {
-      labels,
+      labels: slice.map((d: any) => d.month.slice(5)),
       datasets: [
-        { label: 'Ziel/Monat', data: targetData, backgroundColor: 'rgba(161,161,170,0.3)', borderRadius: 4 },
-        { label: 'Ist/Monat', data: actualData, backgroundColor: actualData.map((v, i) => v >= targetData[i] ? 'rgba(34,197,94,0.8)' : 'rgba(59,130,246,0.8)'), borderRadius: 4 },
+        { label: 'Ist (kumuliert)', data: istData, borderColor: 'rgba(59,130,246,0.9)', backgroundColor: 'rgba(59,130,246,0.1)', fill: true, pointRadius: 5, tension: 0.4 },
+        { label: 'Ziel (kumuliert)', data: targetData, borderColor: 'rgba(236,72,153,0.9)', borderDash: [8,4], backgroundColor: 'transparent', pointRadius: 4, tension: 0.4 },
       ],
     };
   })();
@@ -242,6 +254,7 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-4">
+      {/* Header */}
       <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
         <div>
           <h1 className="text-2xl font-bold">Finanzdashboard</h1>
@@ -263,6 +276,7 @@ export default function DashboardPage() {
         </div>
       </div>
 
+      {/* Zeitraum-Selektor */}
       <div className="flex items-center gap-2">
         <CalendarDays className="h-4 w-4 text-muted-foreground" />
         <div className="flex gap-1">
@@ -272,6 +286,7 @@ export default function DashboardPage() {
         </div>
       </div>
 
+      {/* Month Detail Modal */}
       {showMonthModal && monthDetail && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
           <Card className="w-full max-w-lg mx-4">
@@ -308,6 +323,7 @@ export default function DashboardPage() {
         </div>
       )}
 
+      {/* Tabs */}
       <div className="flex gap-1 border-b border-border pb-px overflow-x-auto">
         {tabs.map(t => {
           const Icon = t.icon;
@@ -319,6 +335,7 @@ export default function DashboardPage() {
         })}
       </div>
 
+      {/* ÜBERSICHT */}
       {activeTab === 'overview' && (
         <div className="space-y-4">
           {profit && (
@@ -343,15 +360,21 @@ export default function DashboardPage() {
             </CardContent>
           </Card>
 
-          {goalVsActual && (
+          {/* Umsatz-Ziel Liniendiagramm */}
+          {goalLineChart && (
             <Card>
-              <CardHeader><CardTitle className="flex items-center gap-2"><Trophy className="h-4 w-4 text-pink-500" />Ziel vs. Ist (kumuliert)</CardTitle></CardHeader>
+              <CardHeader>
+                <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+                  <CardTitle className="flex items-center gap-2"><Trophy className="h-4 w-4 text-pink-500" />Umsatz vs. Ziel (kumuliert)</CardTitle>
+                  <div className="flex gap-1">
+                    {goalPeriodOptions.map(p => (
+                      <button key={p.value} onClick={() => setGoalPeriod(p.value)} className={`px-2 py-1 text-xs font-medium rounded transition-colors ${goalPeriod === p.value ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-accent'}`}>{p.label}</button>
+                    ))}
+                  </div>
+                </div>
+              </CardHeader>
               <CardContent className="h-72">
-                <div className="h-full"><Bar data={goalVsActual} options={{
-                  responsive: true, maintainAspectRatio: false,
-                  plugins: { legend: { display: true, labels: { color: '#a1a1aa' } } },
-                  scales: { x: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#a1a1aa' } }, y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#a1a1aa' } } }
-                }} /></div>
+                <div className="h-full"><Line data={goalLineChart} options={lineOpts} /></div>
               </CardContent>
             </Card>
           )}
@@ -371,6 +394,7 @@ export default function DashboardPage() {
         </div>
       )}
 
+      {/* EINNAHMEN */}
       {activeTab === 'revenue' && (
         <div className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2">
@@ -393,6 +417,7 @@ export default function DashboardPage() {
         </div>
       )}
 
+      {/* AUSGABEN */}
       {activeTab === 'expenses' && (
         <div className="space-y-4">
           <div className="flex justify-between items-center">
@@ -420,6 +445,7 @@ export default function DashboardPage() {
         </div>
       )}
 
+      {/* TRANSAKTIONEN */}
       {activeTab === 'transactions' && (
         <Card>
           <CardHeader><CardTitle>Letzte Transaktionen</CardTitle></CardHeader>
@@ -445,6 +471,7 @@ export default function DashboardPage() {
         </Card>
       )}
 
+      {/* ALERTS */}
       {activeTab === 'alerts' && (
         <Card>
           <CardHeader><CardTitle className="flex items-center gap-2"><AlertTriangle className="h-4 w-4 text-yellow-500" />Alerts ({activeAlerts.length})</CardTitle></CardHeader>
