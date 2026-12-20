@@ -83,6 +83,7 @@ export default function DashboardPage() {
   const [alerts, setAlerts] = useState<AlertItem[]>([]);
   const [monthlyData, setMonthlyData] = useState<MonthlyData[]>([]);
   const [categoryData, setCategoryData] = useState<any[]>([]);
+  const [shopifyShops, setShopifyShops] = useState<any[]>([]);
   const [showAddExpense, setShowAddExpense] = useState(false);
   const [showAlerts, setShowAlerts] = useState(false);
   const [transactions, setTransactions] = useState<any[]>([]);
@@ -103,13 +104,14 @@ export default function DashboardPage() {
 
   const loadAll = async () => {
     if (!token) return;
-    const [r1, r2, r3, r4, r5, r6] = await Promise.all([
+    const [r1, r2, r3, r4, r5, r6, r7] = await Promise.all([
       fetch('/api/stripe', { headers: { Authorization: `Bearer ${token}` } }).catch(() => null),
       fetch('/api/stripe/chart', { headers: { Authorization: `Bearer ${token}` } }).catch(() => null),
       fetch('/api/profit', { headers: { Authorization: `Bearer ${token}` } }).catch(() => null),
       fetch('/api/alerts', { headers: { Authorization: `Bearer ${token}` } }).catch(() => null),
       fetch('/api/profit/chart', { headers: { Authorization: `Bearer ${token}` } }).catch(() => null),
       fetch('/api/expenses/category', { headers: { Authorization: `Bearer ${token}` } }).catch(() => null),
+      fetch('/api/shopify/shops', { headers: { Authorization: `Bearer ${token}` } }).catch(() => null),
     ]);
     const d1 = r1 ? await r1.json() : null;
     const d2 = r2 ? await r2.json() : null;
@@ -117,12 +119,14 @@ export default function DashboardPage() {
     const d4 = r4 ? await r4.json() : null;
     const d5 = r5 ? await r5.json() : null;
     const d6 = r6 ? await r6.json() : null;
+    const d7 = r7 ? await r7.json() : null;
     setStripeData(d1);
     setChartData(d2);
     setProfit(d3);
     setAlerts(d4?.alerts || []);
     setMonthlyData(d5?.data || []);
     setCategoryData(d6?.data || []);
+    setShopifyShops(d7?.shops || []);
     setLoading(false);
   };
 
@@ -354,6 +358,27 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Shopify Shops */}
+      {shopifyShops.length > 0 && (
+        <Card>
+          <CardHeader><CardTitle>Shopify Shops</CardTitle></CardHeader>
+          <CardContent>
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {shopifyShops.map((shop: any) => (
+                <div key={shop.shop_domain} className="rounded-lg border p-4 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold">{shop.shop_name || shop.shop_domain}</span>
+                    <Badge variant="secondary" className="text-xs">SHOPIFY</Badge>
+                  </div>
+                  <div className="text-sm text-muted-foreground">{shop.shop_domain}</div>
+                  <div className="text-sm">Verbunden: {shop.connected_at ? new Date(shop.connected_at).toLocaleDateString('de-DE') : '-'}</div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Transactions */}
       {transactions.length > 0 && (
