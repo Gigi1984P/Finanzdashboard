@@ -11,4 +11,9 @@ export default {
     CRON_SECRET: process.env.CRON_SECRET,
     STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
   },
+  async redirects() {
+    return [
+      { source: '/admin/stripe', destination: '/admin/integrations', permanent: true },
+    ];
+  },
 };
