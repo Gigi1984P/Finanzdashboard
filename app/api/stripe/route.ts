@@ -15,6 +15,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       accounts: summary.map(s => ({
         name: s.account_name,
+        mode: s.mode,
         monthRevenue: Number(s.month_revenue) / 100,
         yearRevenue: Number(s.year_revenue) / 100,
         totalRevenue: Number(s.total_revenue) / 100,
