@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Finanzdashboard</title>
+  <link rel="stylesheet" href="/css/style.css">
+  <!-- CalendarJS + jsuites styles -->
+  <link rel="stylesheet" href="https://jsuites.net/v5/jsuites.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@calendarjs/ce/dist/calendar.min.css">
+</head>
+<body>
+  <header class="app-header">
+    <h1>Finanzdashboard</h1>
+    <nav>
+      <a href="#" data-view="dashboard" class="active">Dashboard</a>
+      <a href="#" data-view="transactions">Transaktionen</a>
+      <a href="#" data-view="calendar">Kalender</a>
+    </nav>
+  </header>
+
+  <main id="app">
+    <!-- LemonadeJS mounts here -->
+  </main>
+
+  <!-- Libraries -->
+  <script type="importmap">
+  {
+    "imports": {
+      "lemonadejs": "https://cdn.jsdelivr.net/npm/lemonadejs@6/dist/lemonade.min.js",
+      "@lemonadejs/charts": "https://cdn.jsdelivr.net/npm/@lemonadejs/charts@6/dist/charts.min.js",
+      "@lemonadejs/datagrid": "https://cdn.jsdelivr.net/npm/@lemonadejs/datagrid@6/dist/datagrid.min.js",
+      "tabularjs": "https://cdn.jsdelivr.net/npm/tabularjs@latest/dist/tabularjs.min.js"
+    }
+  }
+  </script>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
