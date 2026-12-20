@@ -238,6 +238,78 @@ export default function StripeAdminPage() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Shopify Section */}
+      <ShopifySection />
     </div>
+  );
+}
+
+function ShopifySection() {
+  const [shopifyShops, setShopifyShops] = useState<any[]>([]);
+  const [shopInput, setShopInput] = useState('');
+  const [shopifyLoading, setShopifyLoading] = useState(false);
+  const token = typeof window !== 'undefined' ? localStorage.getItem('fd_token') : null;
+
+  useEffect(() => {
+    if (!token) return;
+    fetch('/api/shopify/shops', { headers: { Authorization: `Bearer ${token}` } })
+      .then(r => r.json())
+      .then(d => setShopifyShops(d.shops || []));
+  }, [token]);
+
+  const connectShopify = async () => {
+    if (!shopInput || !token) return;
+    setShopifyLoading(true);
+    const res = await fetch(`/api/shopify/auth?shop=${encodeURIComponent(shopInput)}`, { headers: { Authorization: `Bearer ${token}` } });
+    const data = await res.json();
+    if (data.authUrl) {
+      window.location.href = data.authUrl;
+    }
+    setShopifyLoading(false);
+  };
+
+  const disconnectShopify = async (shop: string) => {
+    if (!token) return;
+    await fetch(`/api/shopify/shops?shop=${encodeURIComponent(shop)}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } });
+    setShopifyShops(shopifyShops.filter(s => s.shop_domain !== shop));
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Shopify Shops</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="flex gap-2">
+          <Input
+            placeholder="meinshop.myshopify.com"
+            value={shopInput}
+            onChange={e => setShopInput(e.target.value)}
+            className="max-w-sm"
+          />
+          <Button onClick={connectShopify} disabled={shopifyLoading}>
+            {shopifyLoading ? 'Laden...' : 'Mit Shopify verbinden'}
+          </Button>
+        </div>
+        {shopifyShops.length > 0 && (
+          <div className="rounded-md border">
+            <table className="w-full text-sm">
+              <thead className="border-b bg-muted/50"><tr><th className="px-4 py-3 text-left">Shop</th><th className="px-4 py-3 text-left">Name</th><th className="px-4 py-3 text-left">Verbunden</th><th className="px-4 py-3 text-right">Aktion</th></tr></thead>
+              <tbody className="divide-y">
+                {shopifyShops.map(s => (
+                  <tr key={s.shop_domain} className="hover:bg-muted/30">
+                    <td className="px-4 py-3 font-medium">{s.shop_domain}</td>
+                    <td className="px-4 py-3">{s.shop_name || '-'}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{s.connected_at ? new Date(s.connected_at).toLocaleDateString('de-DE') : '-'}</td>
+                    <td className="px-4 py-3 text-right"><Button variant="ghost" size="sm" className="text-destructive" onClick={() => disconnectShopify(s.shop_domain)}><Trash2 className="h-4 w-4" /></Button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }
