@@ -8,5 +8,6 @@ export default {
     DB_USER: process.env.DB_USER,
     DB_PASS: process.env.DB_PASS,
     JWT_SECRET: process.env.JWT_SECRET,
+    STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
   },
 };

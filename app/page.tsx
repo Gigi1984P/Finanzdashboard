@@ -5,13 +5,24 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
 export default function DashboardPage() {
   const [portfolios, setPortfolios] = useState<any[]>([]);
+  const [stripeData, setStripeData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const token = localStorage.getItem('fd_token');
-    fetch('/api/dashboard', { headers: { Authorization: `Bearer ${token}` } })
-      .then(r => r.json())
-      .then(d => { setPortfolios(d.portfolios || []); setLoading(false); });
+    if (!token) { setLoading(false); return; }
+
+    (async () => {
+      const [res1, res2] = await Promise.all([
+        fetch('/api/dashboard', { headers: { Authorization: `Bearer ${token}` } }),
+        fetch('/api/stripe', { headers: { Authorization: `Bearer ${token}` } }).catch(() => null),
+      ]);
+      const d = await res1.json();
+      const stripe = res2 ? await res2.json() : null;
+      setPortfolios(d.portfolios || []);
+      setStripeData(stripe);
+      setLoading(false);
+    })();
   }, []);
 
   const total = portfolios.reduce((s, p) => s + parseFloat(p.amount) * parseFloat(p.current_price), 0);
@@ -38,6 +49,26 @@ export default function DashboardPage() {
             <div className="text-2xl font-bold">{portfolios.length}</div>
           </CardContent>
         </Card>
+        {stripeData && !stripeData.error && (
+          <>
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium text-muted-foreground">Stripe Einnahmen (Monat)</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">€ {(stripeData.monthRevenue || 0).toLocaleString('de-DE', { minimumFractionDigits: 2 })}</div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium text-muted-foreground">Stripe Gesamt</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">€ {(stripeData.totalRevenue || 0).toLocaleString('de-DE', { minimumFractionDigits: 2 })}</div>
+              </CardContent>
+            </Card>
+          </>
+        )}
       </div>
 
       <Card>
