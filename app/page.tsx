@@ -1,81 +1,78 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
 export default function DashboardPage() {
-  const router = useRouter();
-  const [user, setUser] = useState<any>(null);
   const [portfolios, setPortfolios] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const token = localStorage.getItem('fd_token');
-    if (!token) { router.push('/login'); return; }
-
-    fetch('/api/auth/me', { headers: { Authorization: `Bearer ${token}` } })
-      .then(r => { if (!r.ok) throw new Error(); return r.json(); })
-      .then(d => setUser(d.user))
-      .catch(() => { localStorage.removeItem('fd_token'); router.push('/login'); });
-
     fetch('/api/dashboard', { headers: { Authorization: `Bearer ${token}` } })
       .then(r => r.json())
       .then(d => { setPortfolios(d.portfolios || []); setLoading(false); });
-  }, [router]);
+  }, []);
 
   const total = portfolios.reduce((s, p) => s + parseFloat(p.amount) * parseFloat(p.current_price), 0);
 
-  const logout = () => { localStorage.removeItem('fd_token'); router.push('/login'); };
-
-  if (loading) return <div className="loading">Laden...</div>;
+  if (loading) return <div className="text-muted-foreground">Laden...</div>;
 
   return (
-    <>
-      <header className="app-header">
-        <h1>Finanzdashboard</h1>
-        <nav>
-          <Link href="/" className="active">Dashboard</Link>
-          <Link href="/transactions">Transaktionen</Link>
-          <Link href="/calendar">Kalender</Link>
-          <span className="user-info">{user?.name || user?.email}</span>
-          <button onClick={logout} className="logout-btn">Abmelden</button>
-        </nav>
-      </header>
-      <main>
-        <div className="dashboard-view">
-          <div className="kpi-cards">
-            <div className="kpi">
-              <span className="kpi-label">Gesamtwert</span>
-              <span className="kpi-value">€ {total.toLocaleString('de-DE', { minimumFractionDigits: 2 })}</span>
-            </div>
-            <div className="kpi">
-              <span className="kpi-label">Depots</span>
-              <span className="kpi-value">{portfolios.length}</span>
-            </div>
-          </div>
-          <div className="portfolio-table">
-            <h2>Portfolios</h2>
-            <table>
-              <thead>
-                <tr><th>Name</th><th>Symbol</th><th>Menge</th><th>Ø Kauf</th><th>Aktuell</th><th>Wert</th></tr>
+    <div className="space-y-6">
+      <h1 className="text-2xl font-bold">Dashboard</h1>
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">Gesamtwert</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">€ {total.toLocaleString('de-DE', { minimumFractionDigits: 2 })}</div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">Depots</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{portfolios.length}</div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Portfolios</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="rounded-md border">
+            <table className="w-full text-sm">
+              <thead className="border-b bg-muted/50">
+                <tr>
+                  <th className="px-4 py-3 text-left font-medium">Name</th>
+                  <th className="px-4 py-3 text-left font-medium">Symbol</th>
+                  <th className="px-4 py-3 text-left font-medium">Menge</th>
+                  <th className="px-4 py-3 text-left font-medium">Ø Kauf</th>
+                  <th className="px-4 py-3 text-left font-medium">Aktuell</th>
+                  <th className="px-4 py-3 text-left font-medium">Wert</th>
+                </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y">
                 {portfolios.map(p => (
-                  <tr key={p.id}>
-                    <td>{p.name}</td>
-                    <td>{p.symbol}</td>
-                    <td>{parseFloat(p.amount).toFixed(8)}</td>
-                    <td>{parseFloat(p.avg_price).toFixed(2)} {p.currency}</td>
-                    <td>{parseFloat(p.current_price).toFixed(2)} {p.currency}</td>
-                    <td>{(parseFloat(p.amount) * parseFloat(p.current_price)).toLocaleString('de-DE', { minimumFractionDigits: 2 })}</td>
+                  <tr key={p.id} className="hover:bg-muted/30">
+                    <td className="px-4 py-3">{p.name}</td>
+                    <td className="px-4 py-3">{p.symbol}</td>
+                    <td className="px-4 py-3">{parseFloat(p.amount).toFixed(8)}</td>
+                    <td className="px-4 py-3">{parseFloat(p.avg_price).toFixed(2)} {p.currency}</td>
+                    <td className="px-4 py-3">{parseFloat(p.current_price).toFixed(2)} {p.currency}</td>
+                    <td className="px-4 py-3">{(parseFloat(p.amount) * parseFloat(p.current_price)).toLocaleString('de-DE', { minimumFractionDigits: 2 })}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </div>
-      </main>
-    </>
+        </CardContent>
+      </Card>
+    </div>
   );
 }

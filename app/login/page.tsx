@@ -2,7 +2,10 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -40,36 +43,42 @@ export default function LoginPage() {
   }
 
   return (
-    <>
-      <header className="app-header">
-        <h1><Link href="/">Finanzdashboard</Link></h1>
-      </header>
-      <main>
-        <div className="login-container">
-          <h2>{mode === 'login' ? 'Anmelden' : 'Registrieren'}</h2>
-          <form onSubmit={handleSubmit}>
-            <div className="form-group">
-              <label>E-Mail</label>
-              <input type="email" value={email} onChange={e => setEmail(e.target.value)} required />
+    <div className="flex h-screen items-center justify-center bg-background">
+      <Card className="w-[400px]">
+        <CardHeader>
+          <CardTitle>{mode === 'login' ? 'Anmelden' : 'Registrieren'}</CardTitle>
+          <CardDescription>
+            {mode === 'login' ? 'Melde dich bei deinem Account an' : 'Erstelle einen neuen Account'}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="email">E-Mail</Label>
+              <Input id="email" type="email" value={email} onChange={e => setEmail(e.target.value)} required />
             </div>
-            <div className="form-group">
-              <label>Passwort</label>
-              <input type="password" value={password} onChange={e => setPassword(e.target.value)} required />
+            <div className="space-y-2">
+              <Label htmlFor="password">Passwort</Label>
+              <Input id="password" type="password" value={password} onChange={e => setPassword(e.target.value)} required />
             </div>
             {mode === 'register' && (
-              <div className="form-group">
-                <label>Name</label>
-                <input type="text" value={name} onChange={e => setName(e.target.value)} />
+              <div className="space-y-2">
+                <Label htmlFor="name">Name</Label>
+                <Input id="name" type="text" value={name} onChange={e => setName(e.target.value)} />
               </div>
             )}
-            <button type="submit" className="btn-primary">{mode === 'login' ? 'Anmelden' : 'Registrieren'}</button>
+            <Button type="submit" className="w-full">{mode === 'login' ? 'Anmelden' : 'Registrieren'}</Button>
           </form>
-          {error && <p className="error-msg" style={{ color: error.includes('erfolgreich') ? 'var(--color-success)' : 'var(--color-danger)' }}>{error}</p>}
-          <a className="link" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(''); }}>
+          {error && (
+            <p className={`text-sm mt-3 text-center ${error.includes('erfolgreich') ? 'text-green-500' : 'text-destructive'}`}>
+              {error}
+            </p>
+          )}
+          <p className="text-sm text-center mt-4 text-muted-foreground cursor-pointer hover:text-primary" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(''); }}>
             {mode === 'login' ? 'Noch kein Konto? Registrieren' : 'Bereits registriert? Anmelden'}
-          </a>
-        </div>
-      </main>
-    </>
+          </p>
+        </CardContent>
+      </Card>
+    </div>
   );
 }

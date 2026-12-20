@@ -1,63 +1,61 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
 export default function TransactionsPage() {
-  const router = useRouter();
   const [transactions, setTransactions] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const token = localStorage.getItem('fd_token');
-    if (!token) { router.push('/login'); return; }
     fetch('/api/dashboard', { headers: { Authorization: `Bearer ${token}` } })
       .then(r => r.json())
       .then(d => { setTransactions(d.transactions || []); setLoading(false); });
-  }, [router]);
+  }, []);
 
-  const logout = () => { localStorage.removeItem('fd_token'); router.push('/login'); };
-
-  if (loading) return <div className="loading">Laden...</div>;
+  if (loading) return <div className="text-muted-foreground">Laden...</div>;
 
   return (
-    <>
-      <header className="app-header">
-        <h1>Finanzdashboard</h1>
-        <nav>
-          <Link href="/">Dashboard</Link>
-          <Link href="/transactions" className="active">Transaktionen</Link>
-          <Link href="/calendar">Kalender</Link>
-          <button onClick={logout} className="logout-btn">Abmelden</button>
-        </nav>
-      </header>
-      <main>
-        <div className="transactions-view">
-          <h2>Transaktionen</h2>
+    <div className="space-y-6">
+      <h1 className="text-2xl font-bold">Transaktionen</h1>
+      <Card>
+        <CardHeader>
+          <CardTitle>Historie</CardTitle>
+        </CardHeader>
+        <CardContent>
           {transactions.length === 0 ? (
-            <p style={{ textAlign: 'center', color: 'var(--color-text-muted)' }}>Noch keine Transaktionen</p>
+            <p className="text-center text-muted-foreground">Noch keine Transaktionen</p>
           ) : (
-            <table>
-              <thead>
-                <tr><th>Datum</th><th>Typ</th><th>Symbol</th><th>Menge</th><th>Kurs</th><th>Gesamt</th></tr>
-              </thead>
-              <tbody>
-                {transactions.map((t: any) => (
-                  <tr key={t.id}>
-                    <td>{t.date}</td>
-                    <td>{t.type}</td>
-                    <td>{t.symbol}</td>
-                    <td>{parseFloat(t.amount).toFixed(8)}</td>
-                    <td>{parseFloat(t.price).toFixed(2)}</td>
-                    <td>{parseFloat(t.total).toFixed(2)}</td>
+            <div className="rounded-md border">
+              <table className="w-full text-sm">
+                <thead className="border-b bg-muted/50">
+                  <tr>
+                    <th className="px-4 py-3 text-left font-medium">Datum</th>
+                    <th className="px-4 py-3 text-left font-medium">Typ</th>
+                    <th className="px-4 py-3 text-left font-medium">Symbol</th>
+                    <th className="px-4 py-3 text-left font-medium">Menge</th>
+                    <th className="px-4 py-3 text-left font-medium">Kurs</th>
+                    <th className="px-4 py-3 text-left font-medium">Gesamt</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y">
+                  {transactions.map((t: any) => (
+                    <tr key={t.id} className="hover:bg-muted/30">
+                      <td className="px-4 py-3">{t.date}</td>
+                      <td className="px-4 py-3">{t.type}</td>
+                      <td className="px-4 py-3">{t.symbol}</td>
+                      <td className="px-4 py-3">{parseFloat(t.amount).toFixed(8)}</td>
+                      <td className="px-4 py-3">{parseFloat(t.price).toFixed(2)}</td>
+                      <td className="px-4 py-3">{parseFloat(t.total).toFixed(2)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
-        </div>
-      </main>
-    </>
+        </CardContent>
+      </Card>
+    </div>
   );
 }
