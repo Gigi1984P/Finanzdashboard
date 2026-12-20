@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { verifyToken } from '@/lib/auth';
-import { syncStripeRevenue, getStripeSummary } from '@/lib/stripe';
+import { getStripeSummary, getStripeTotalSummary, syncAllStripeRevenue, getStripeAccounts } from '@/lib/stripe';
 
 export async function GET(req: NextRequest) {
   const token = req.headers.get('authorization')?.replace('Bearer ', '');
@@ -11,13 +11,22 @@ export async function GET(req: NextRequest) {
 
   try {
     const summary = await getStripeSummary();
-    const rawRevenue = await getStripeSummary();
+    const total = await getStripeTotalSummary();
     return NextResponse.json({
-      monthRevenue: Number(summary.month_revenue) / 100,
-      yearRevenue: Number(summary.year_revenue) / 100,
-      totalRevenue: Number(summary.total_revenue) / 100,
-      totalCharges: Number(summary.total_charges),
-      monthCharges: Number(summary.month_charges),
+      accounts: summary.map(s => ({
+        name: s.account_name,
+        monthRevenue: Number(s.month_revenue) / 100,
+        yearRevenue: Number(s.year_revenue) / 100,
+        totalRevenue: Number(s.total_revenue) / 100,
+        totalCharges: Number(s.total_charges),
+        monthCharges: Number(s.month_charges),
+      })),
+      total: {
+        monthRevenue: Number(total.month_revenue) / 100,
+        yearRevenue: Number(total.year_revenue) / 100,
+        totalRevenue: Number(total.total_revenue) / 100,
+        totalCharges: Number(total.total_charges),
+      },
     });
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });
@@ -33,8 +42,8 @@ export async function POST(req: NextRequest) {
   if (decoded.role !== 'admin') return NextResponse.json({ error: 'Zugriff verweigert' }, { status: 403 });
 
   try {
-    const result = await syncStripeRevenue();
-    return NextResponse.json({ success: true, ...result });
+    const results = await syncAllStripeRevenue();
+    return NextResponse.json({ success: true, results });
   } catch (err: any) {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }

@@ -1,15 +1,48 @@
 import Stripe from 'stripe';
 import { pool } from './db';
 
-const stripe = process.env.STRIPE_SECRET_KEY
-  ? new Stripe(process.env.STRIPE_SECRET_KEY, { apiVersion: '2024-12-18.acacia' as any })
-  : null;
+export interface StripeAccount {
+  id: number;
+  name: string;
+  secret_key: string;
+  mode: 'live' | 'test';
+  active: boolean;
+}
 
-export { stripe, pool };
+export async function getStripeAccounts(): Promise<StripeAccount[]> {
+  const result = await pool.query('SELECT * FROM stripe_accounts WHERE active = true ORDER BY name');
+  return result.rows;
+}
 
-export async function syncStripeRevenue() {
-  if (!stripe) throw new Error('Stripe nicht konfiguriert');
+export async function syncAllStripeRevenue() {
+  const accounts = await getStripeAccounts();
+  const results = [];
 
+  for (const account of accounts) {
+    try {
+      const stripe = new Stripe(account.secret_key, { apiVersion: '2024-12-18.acacia' as any });
+      const { totalRevenue, chargeCount } = await syncAccountRevenue(stripe, account);
+      results.push({
+        account: account.name,
+        mode: account.mode,
+        totalRevenue,
+        chargeCount,
+        success: true,
+      });
+    } catch (err: any) {
+      results.push({
+        account: account.name,
+        mode: account.mode,
+        error: err.message,
+        success: false,
+      });
+    }
+  }
+
+  return results;
+}
+
+async function syncAccountRevenue(stripe: Stripe, account: StripeAccount) {
   let total = 0;
   let count = 0;
   let hasMore = true;
@@ -22,10 +55,10 @@ export async function syncStripeRevenue() {
     });
 
     for (const charge of charges.data) {
-      if (charge.status === 'succeeded') {
+      if (charge.status === 'succeeded' || charge.paid) {
         await pool.query(
-          `INSERT INTO stripe_payments (stripe_id, amount, currency, status, customer_email, created_at, metadata)
-           VALUES ($1, $2, $3, $4, $5, to_timestamp($6), $7)
+          `INSERT INTO stripe_payments (stripe_id, amount, currency, status, customer_email, created_at, metadata, account_id, account_name)
+           VALUES ($1, $2, $3, $4, $5, to_timestamp($6), $7, $8, $9)
            ON CONFLICT (stripe_id) DO NOTHING`,
           [
             charge.id,
@@ -35,6 +68,8 @@ export async function syncStripeRevenue() {
             charge.billing_details?.email || charge.receipt_email || null,
             charge.created,
             JSON.stringify(charge.metadata || {}),
+            account.id,
+            account.name,
           ]
         );
         total += charge.amount;
@@ -52,11 +87,26 @@ export async function syncStripeRevenue() {
 export async function getStripeSummary() {
   const result = await pool.query(`
     SELECT
+      account_name,
       COALESCE(SUM(CASE WHEN created_at >= date_trunc('month', NOW()) THEN amount ELSE 0 END), 0) as month_revenue,
       COALESCE(SUM(CASE WHEN created_at >= date_trunc('year', NOW()) THEN amount ELSE 0 END), 0) as year_revenue,
       COALESCE(SUM(amount), 0) as total_revenue,
-      COUNT(*) FILTER (WHERE status = 'succeeded') as total_charges,
+      COUNT(*) as total_charges,
       COUNT(*) FILTER (WHERE created_at >= date_trunc('month', NOW())) as month_charges
+    FROM stripe_payments
+    GROUP BY account_name
+    ORDER BY total_revenue DESC
+  `);
+  return result.rows;
+}
+
+export async function getStripeTotalSummary() {
+  const result = await pool.query(`
+    SELECT
+      COALESCE(SUM(CASE WHEN created_at >= date_trunc('month', NOW()) THEN amount ELSE 0 END), 0) as month_revenue,
+      COALESCE(SUM(CASE WHEN created_at >= date_trunc('year', NOW()) THEN amount ELSE 0 END), 0) as year_revenue,
+      COALESCE(SUM(amount), 0) as total_revenue,
+      COUNT(*) as total_charges
     FROM stripe_payments
   `);
   return result.rows[0];
